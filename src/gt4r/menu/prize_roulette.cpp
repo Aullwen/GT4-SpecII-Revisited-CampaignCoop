@@ -33,7 +33,7 @@ const db::ModEventSeries* roulette_series(GameNatives& n, const std::string& ite
 bool cars_randomized(script::Vm& vm) {
     if (vm.lookup("GTmodeProject::PresentData::allcars_carlist").is_nil()) return false;
     const Value flag = vm.lookup("GTmodeProject::randomizer_flag");
-    return !flag.is_nil() && (vm.integer(flag) & 1) != 0;
+    return !flag.is_nil() && (s32(flag.as_float()) & 1) != 0;
 }
 
 // getColorNum: the paints, less the last when the car's row hides it.
