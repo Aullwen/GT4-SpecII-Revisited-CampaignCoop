@@ -276,7 +276,10 @@ struct RaceHud::Impl {
     // (0x44E030: the left edge through the projection); otherwise the text renderer aligns it about the pen's pixel (0x44E088).
     // `squeeze`: an x factor on top of the font's. Returns the text's left edge (the element's own, before the projection, for
     // kPlain).
-    float draw_text(const FontSpec& f, float x, float y, int flags, u32 color, float opacity, const std::string& s, float squeeze = 1) {
+    // `shadow`: drawn first that many frame pixels right and down in black, its alpha (the text's, 0 .. 1) 2a - 0.25 times 4/3
+    // within 0 .. 1 (0x44DE80 -> 0x44DEE8), then the glyph (0x4925DC).
+    float draw_text(const FontSpec& f, float x, float y, int flags, u32 color, float opacity, const std::string& s, float squeeze = 1,
+                    float shadow = 0) {
         if (!f.font || s.empty() || opacity <= 0) return x;
         const menu::TextLayout lay = layout_line(f, s, squeeze);
         const race::DisplayFrame fr = text_frame ? *text_frame : race::single_frame(game_area::side());
@@ -308,6 +311,13 @@ struct RaceHud::Impl {
                 scale_to_atlas(src, *g.font, f.variant);
             }
             if (!atlas) continue;
+            if (shadow > 0) {
+                const float a = std::clamp((2.0f * float(c.a) / 255.0f - 0.25f) * (4.0f / 3.0f), 0.0f, 1.0f);
+                SDL_SetTextureColorMod(atlas, 0, 0, 0);
+                SDL_SetTextureAlphaMod(atlas, u8(a * 255.0f + 0.5f));
+                const SDL_FRect under = to_ui({left + g.x + shadow / across, race::frame_to_canvas_y(fr, float(at.top) + g.y + shadow), g.w, g.h * down});
+                shape::render_texture(r, atlas, &src, &under);
+            }
             SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
             SDL_SetTextureAlphaMod(atlas, c.a);
             const SDL_FRect dst = to_ui({left + g.x, race::frame_to_canvas_y(fr, float(at.top) + g.y), g.w, g.h * down});

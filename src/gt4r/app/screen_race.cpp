@@ -2945,7 +2945,7 @@ public:
                     w.brake_heat, w.on_ground, w.ground, w.ground_given, w.surface, w.material, w.smoke);
             mix(c.flaps, c.speed_parts, c.course_v, c.lap, c.contact, c.contact_kind, c.contact_car, c.wall_hit, c.car_hit,
                 c.landed, c.body_placed, c.ground_drop, c.jolt, c.jolt_forward, c.jolt_side, c.nod_given, c.nod,
-                c.follow_given, c.follow_heading, c.follow_pitch, c.accel_side, c.accel_up, c.rolling);
+                c.accel_side, c.accel_up, c.rolling);
         }
         return h;
     }

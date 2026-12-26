@@ -581,6 +581,8 @@ public:
         bool large = false; // the maker's other picture (kind 0: 128 x 64, from the front at an angle)
         // Kind 0's picture in the gap's 64 x 32 box centered at (x, y) (RaceCarIconDisplay::vf5 0x3A6678).
         bool gap = false;
+        // The height of the box it is drawn in; 0: the picture's own size (64 x 32, `large` 128 x 64).
+        float box_h = 0;
     };
     // A car's paint chip's words (race::paint_chip).
     std::array<u32, 4> paint_chip(size_t car) const;
