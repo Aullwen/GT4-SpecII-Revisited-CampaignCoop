@@ -428,6 +428,9 @@ A body borrowed from a donor, or a body of your own, can put the donor's driver 
 leaves the figure out, in races and replays, with either kind of body. Without the line, or with `driver = yes`, the
 driver is drawn as before. This needs a build made after 1.0.0-rc2.
 
+`driver = left` or `driver = right` seats the figure on that side of a body of your own (`[car] driver_side`, GT3 Revisited's
+key, does the same); the body car's side without it. This needs a build made after 1.1.1.
+
 #### Wings and moving parts
 
 `wing = x y z width` gives the mount (metres, glTF frame) and width of a wing fitted at GT Auto, on a body of your own.
@@ -450,7 +453,7 @@ same with braking. This moves the model only: it does not change downforce.
 
 ### Keys this game ignores
 
-`[car] driver_side`, `[arcade]`, `[sound]` and `[reference]` are accepted and ignored: they are GT3 Revisited's or
+`[arcade]`, `[sound]` and `[reference]` are accepted and ignored: they are GT3 Revisited's or
 the checking tool's. `[dealer] picture_paint` is accepted and ignored too.
 
 ### Checking a car
