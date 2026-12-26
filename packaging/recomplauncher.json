@@ -1,7 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "GT4 SpecII Revisited",
+  "name": "GT4 R-Spec",
   "repo": "sxdot/GT4-SpecII-Revisited",
   "inputs": [
     {

@@ -1,6 +1,6 @@
 # Modding
 
-GT4 SpecII Revisited reads every file through a layered file system: **the enabled mods, highest priority first, then the
+GT4 R-Spec reads every file through a layered file system: **the enabled mods, highest priority first, then the
 disc**. A mod can replace a file of the disc or add new ones without touching the disc image. On top of plain file
 replacement, the game reads text files for new cars, makers, wheels, courses and events.
 

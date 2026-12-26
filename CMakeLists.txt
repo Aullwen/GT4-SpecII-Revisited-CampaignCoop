@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(GT4SpecIIRevisited VERSION 1.1.1 LANGUAGES C CXX)
 
-# GT4 SpecII Revisited: a reimplementation of the Gran Turismo 4 engine on GT3 Revisited's engine.
+# GT4 R-Spec: a reimplementation of the Gran Turismo 4 engine on GT3 Revisited's engine.
 # No game data is part of this project; everything is read at runtime from the user's own
 # disc image.
 
@@ -161,7 +161,7 @@ set(GT3R_UI_SOURCES ${GT3R_DIR}/src/app/ui.cpp ${GT3R_DIR}/src/app/ui_font.cpp $
     ${GT3R_DIR}/src/app/video_export.cpp) # (and a replay's video export: its setup panel, renders and output)
 
 # ---------------------------------------------------------------------------
-# GT4 SpecII Revisited: everything under src/gt4r except the executable (src/gt4r/app).
+# GT4 R-Spec: everything under src/gt4r except the executable (src/gt4r/app).
 # ---------------------------------------------------------------------------
 # The game's version: project(GT4SpecIIRevisited VERSION x.y.z) is the only source, plus a suffix for
 # builds that are not releases (-DGT4R_VERSION_SUFFIX=-nightly.20261201, -dev): the game shows it,

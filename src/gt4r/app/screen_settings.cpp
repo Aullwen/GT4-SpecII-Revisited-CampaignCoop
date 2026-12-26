@@ -176,7 +176,7 @@ public:
             page_header(app, ui, "SETTINGS  >  " + page_title_, "", std::string("< ") + kNames[page_]);
             for (gt3r::UiRect& t : tabs_) t = {};
         } else {
-            page_header(app, ui, "SETTINGS", "GT4 SpecII Revisited " GT4R_VERSION);
+            page_header(app, ui, "SETTINGS", "GT4 R-Spec " GT4R_VERSION);
             float x = 20;
             for (int i = 0; i < kPages; ++i) {
                 tabs_[i] = {x, 25, ui.tab_width(kNames[i]), 17};
@@ -559,7 +559,7 @@ private:
         std::string shown = app.music_folder();
         while (shown.size() > 1 && (shown.back() == '/' || shown.back() == '\\')) shown.pop_back();
         if (mobile) shown = shown.substr(shown.find_last_of("/\\") + 1);
-        PageRow& folder = rows_.action("Music folder", chosen ? shown : mobile ? "GT4 SpecII Revisited > music" : "music, in the data folder", "choose another", [this, a] { choose_music_folder(*a); });
+        PageRow& folder = rows_.action("Music folder", chosen ? shown : mobile ? "GT4 R-Spec > music" : "music, in the data folder", "choose another", [this, a] { choose_music_folder(*a); });
         if (chosen) folder.other = [a] { a->set_music_folder(""); }, folder.other_hint = "the game's music folder";
         if (!mobile || !chosen) rows_.action("Open the music folder", "", mobile ? "in the Files app" : "copy songs in", [this, a] { show(*a, a->music_folder()); });
         // Android: reading audio files not allowed (refused, or turned off in its settings).
@@ -1092,7 +1092,7 @@ private:
     void about_rows() {
         const gt3r::SourceInfo& src = gt3r::build_info().source;
         rows_.heading("About");
-        rows_.info("Version", "GT4 SpecII Revisited " GT4R_VERSION ", engine " GT3R_VERSION);
+        rows_.info("Version", "GT4 R-Spec " GT4R_VERSION ", engine " GT3R_VERSION);
         rows_.info("Made by", src.made_by());
         auto page = [this](const char* label, const std::string& address) {
             rows_.action(label, address, "open the page", [url = "https://" + address] { open_web_page(url); });
@@ -1147,7 +1147,7 @@ private:
 #endif
             // Phones and tablets: a chosen folder by its name (its path is long), the game's as the Files app shows it.
             if (mobile && !picked) shown = shown.substr(shown.find_last_of("/\\") + 1);
-            if (!chosen) shown = mobile ? "GT4 SpecII Revisited" : "the data folder";
+            if (!chosen) shown = mobile ? "GT4 R-Spec" : "the data folder";
             saves_view_.shown = std::move(shown);
         }
         PageRow& saves = rows_.action("Save folder", saves_view_.shown, "choose another", [this, a] { choose_save_folder(*a); });

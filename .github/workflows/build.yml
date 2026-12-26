@@ -470,7 +470,7 @@ jobs:
             if [ "$draft" != "true" ]; then echo "::error::$TAG already has a published release; nothing changed"; exit 1; fi
             echo "draft release $TAG exists: the packages go to it"
           else
-            title="GT4 SpecII Revisited ${TAG#v}"
+            title="GT4 R-Spec ${TAG#v}"
             if [ "$GITHUB_REF_TYPE" = tag ]; then
               gh release create "$TAG" --draft --verify-tag "${notes[@]}" --title "$title"
             else
@@ -849,7 +849,7 @@ jobs:
           fi
           if [ "$GITHUB_REF" = refs/heads/ReSpecII ]; then
             echo "$badging" | grep -q "package: name='org.gt4revisited.gt4r.specii'" || { echo "::error::the APK does not have the side-by-side SpecII application ID"; exit 1; }
-            echo "$badging" | grep -q "application-label:'GT4 SpecII Revisited'" || { echo "::error::the APK launcher label is not GT4 SpecII Revisited"; exit 1; }
+            echo "$badging" | grep -q "application-label:'GT4 R-Spec'" || { echo "::error::the APK launcher label is not GT4 R-Spec"; exit 1; }
           fi
           if [ -n "$NIGHTLY" ]; then
             echo "$badging" | grep -q "versionName='$NIGHTLY'" || { echo "::error::the APK's versionName is not $NIGHTLY"; exit 1; }
@@ -1169,7 +1169,7 @@ jobs:
           else
             gh api "repos/$GH_REPO/git/refs" -f ref=refs/tags/nightly -f sha="$SHA" > /dev/null
           fi
-          title="GT4 SpecII Revisited nightly $NAME"
+          title="GT4 R-Spec nightly $NAME"
           # A new release each night, not an edit: an edited release keeps its first publish date,
           # so the page would show an older date than the build's. The tag stays; the links don't change.
           gh release delete nightly --yes > /dev/null 2>&1 || true

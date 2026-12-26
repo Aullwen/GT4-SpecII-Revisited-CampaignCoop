@@ -2,7 +2,7 @@ package org.gt4revisited.gt4r;
 
 import org.gt3revisited.gt3r.GT3Activity;
 
-/** GT4 SpecII Revisited's activity on the shared engine's SDL activity. */
+/** GT4 R-Spec's activity on the shared engine's SDL activity. */
 public class GT4Activity extends GT3Activity {
     @Override
     protected String joinLinkScheme() {
