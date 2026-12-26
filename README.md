@@ -188,7 +188,7 @@ VR headsets (the Meta Quest APK, a desktop build with OpenXR): [docs/VR.md](docs
 
 A locally built package for macOS or Linux (with `SHA256SUMS`): `tools/release/package.sh`.
 Published SpecII releases are built by GitHub Actions for Windows, Linux and Android. The app icon
-is drawn by `packaging/make_icon.py` (Pillow).
+is made from `packaging/icon-source.png` by `packaging/make_icon.py` (Pillow).
 
 ## Running
 

@@ -12,6 +12,7 @@
 #include "gt4r/menu/project.h"
 #include "gt4r/script/vm.h"
 
+#include <array>
 #include <deque>
 #include <map>
 #include <memory>
@@ -118,6 +119,9 @@ struct LiveWidget : script::Module {
     float opacity() const { return data.has("opacity") ? data.number("opacity") : 1.0f; }
 };
 
+// A color chip's four words as its setData() and setColor() keep them, 0 for none: 0x01BBGGRR and the flags above
+// (widget_classes.cpp).
+std::array<u32, 4> chip_words(const Widget& w);
 // A face (`is_face`: the ...Face classes, unless the layout says; the bit 13 of the program's flags word).
 bool is_face(const LiveWidget& w);
 // Whether a widget shows in `state` by its `visible_condition` and `visible_compare` (0x265DC8): the compared bits equal the
@@ -244,6 +248,7 @@ public:
     // of it runs. `files`: the project's pictures and text. Read once; nullptr when the disc has no such page.
     std::shared_ptr<LiveWidget> borrowed_page(const std::string& project, const std::string& page, Project*& files);
     LiveWidget* current_page() { return pages_.empty() ? nullptr : pages_.back().get(); }
+    const std::string& project_name() const { return project_name_; } // the project whose pages run ("gtmode")
     LiveWidget* focused();
     // A championship's points for a place (0 first; the program's table 0x6A6EF0), for the race's points pages.
     s32 points_for_place(int place);
