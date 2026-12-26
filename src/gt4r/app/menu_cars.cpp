@@ -1019,7 +1019,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         menu::FaceView rv = v;
         rv.view_angle = kRouletteAngle + (v.view_angle - kRouletteAngle) * k, rv.far = std::max(v.far, 100.0f);
         const menu::Rect low{at.x, at.y + kRouletteLower * (1 - k), at.w, at.h};
-        proj = menu_face3d::projection_of(rv, low, page_part);
+        proj = menu_face3d::projection_of(rv, low, part);
         roulette_light(proj * view, page_rect, car_at.x, car_at.z, w.side.host() * 0.5f, (1 - k) * opacity);
     }
     const Mat4 placed = render::translate({m.cur[0], m.cur[1], z}) * render::rotate_z(m.cur_rz * kDeg) * render::rotate_x(m.cur_rx * kDeg) *
@@ -1352,7 +1352,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         for (size_t i = 0; i < before_car; ++i) items_[i].alpha *= roulette->shade(); // (its shadow)
         for (size_t i = before_car; i < items_.size(); ++i) items_[i].tint = items_[i].reflection_scale = roulette->shade();
     }
-    if (!app_.video().sharp_menu_models) menu_face3d::set_console_size(o, page_part);
+    if (!app_.video().sharp_menu_models) menu_face3d::set_console_size(o, part);
     else if (page_scale_ != 1) {
         // A growing page (set_page_scale): the picture made at the size View3D::draw makes it for the face once the page
         // is in (the screen's pixels at the scale its targets are made for), and stretched over the grown face.
