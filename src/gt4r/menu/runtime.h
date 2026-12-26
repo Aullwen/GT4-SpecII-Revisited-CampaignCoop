@@ -303,6 +303,18 @@ public:
     // For the program's functions the scripts call (the natives):
     void sound(const std::string& object, const std::string& method, script::Args args);
     void note(std::string line);
+    // The next sync(seconds) a script asks for lasts until `over` gives true too (asked once a picture once its time is up,
+    // and before).
+    void hold_next_sync(std::function<bool()> over) { sync_hold_ = std::move(over); }
+    // The streams the scripts start wait while `token` lives (the last one asked for is kept); release_stream() starts it.
+    void hold_streams(const std::shared_ptr<void>& token) { stream_hold_ = token, held_stream_.reset(); }
+    void release_stream();
+    // True while `token` is the one holding the streams (a later hold_streams or release_stream takes its place).
+    bool streams_held_by(const std::shared_ptr<void>& token) const { return token && stream_hold_.lock() == token; }
+    bool streams_held() const { return !stream_hold_.expired(); }
+    bool sync_held() const { return bool(sync_hold_); } // a hold_next_sync no sync has taken yet
+    // Lets go of both: a hold_next_sync no sync has taken, and the streams (the held one starts).
+    void end_holds() { sync_hold_ = {}, release_stream(); }
     // then: called once the page's onInitialize has returned (a page opened after it runs its own then).
     void open_page(const std::shared_ptr<LiveWidget>& page, bool replace, std::function<void()> then = {});
     void open_pages(std::vector<std::weak_ptr<LiveWidget>> pages, size_t at, bool replace);
@@ -352,6 +364,9 @@ public:
     std::string translate(const script::Value& module, const std::string& page, const std::string& key);
     // A text of ours for a key of a page of the text (a mod maker's name under "TunerName"), over every project's.
     void add_text(const std::string& page, const std::string& key, const std::string& text) { added_text_[page][key] = text; }
+    // A text of ours for a key of a page in one language (either game's code, gt3r::data::mod_event_language), over
+    // add_text's in that language and, for English, the other English; another code is not kept.
+    void add_localized_text(const std::string& page, const std::string& key, const std::string& lang, const std::string& text);
     std::shared_ptr<LiveWidget> common_page(const std::string& name);
     // Calls a widget's script function now, to its end (a wait in it is passed over).
     script::Value call_now(LiveWidget& w, const std::string& name, std::vector<script::Value> args);
@@ -416,6 +431,7 @@ private:
 
     FileReader read_;
     Config config_;
+    std::function<bool()> sync_hold_; // hold_next_sync
     bool saves_asked_ = false, leaderboard_asked_ = false, resume_asked_ = false, autosave_due_ = false, suspend_exit_ = false;
     std::string options_kept_; // (the options as last written or read: save_options)
     bool warmed_ = false; // warm_while_idle has nothing more to do
@@ -424,6 +440,7 @@ private:
     bool booted_ = false;
     std::shared_ptr<Project> project_, common_;
     std::map<std::string, std::map<std::string, std::string>> added_text_; // add_text's
+    std::map<std::string, std::map<std::string, std::map<std::string, std::string>>> added_localized_text_; // add_localized_text's: [page][key][LANG]
     std::shared_ptr<LiveWidget> root_widget_, common_widget_; // the projects'
     struct Borrowed {
         bool tried = false;
@@ -444,6 +461,8 @@ private:
     std::vector<std::string> page_music_; // the opened pages' music, not asked for yet (step_page_music)
     u64 watchers_turn_ = ~u64(0); // the frame whose loop turn has stepped the watchers
     std::deque<std::string> log_;
+    std::weak_ptr<void> stream_hold_;
+    std::optional<SoundCall> held_stream_;
     std::vector<SoundCall> sounds_;
     u64 frame_ = 0, last_input_frame_ = 0, motion_frame_ = 0;
     bool key_repeated_ = false;

@@ -79,10 +79,12 @@ void set_window_icon(SDL_Window* window) {
 #endif
 }
 
+#if !defined(SDL_PLATFORM_ANDROID)
 const SDL_DialogFileFilter kDiscFilters[] = {
     {"PS2 disc images", "iso;chd"},
     {"All files", "*"},
 };
+#endif
 
 // The process's resident memory in bytes (0 where it is not read).
 size_t resident_bytes() {
@@ -123,6 +125,22 @@ void keep_pace_in_background() {
     const Id activity = reinterpret_cast<Id (*)(Id, Id, unsigned long long, Id)>(send)(info, sel("beginActivityWithOptions:reason:"), options, reason);
     if (activity) reinterpret_cast<Id (*)(Id, Id)>(send)(activity, sel("retain")); // held for the process's life
 #endif
+}
+
+// With a window claimed, SDL's Vulkan backend frees the memory of released buffers and textures only in a submit that asked for
+// the window's picture. A windowless run presents nothing, so its transfer buffers' memory grew until the device was lost. An
+// empty command buffer asks instead: a hidden window has no picture to give, and nothing waits for the display. (The other
+// backends free theirs in any submit, and might wait for the display here.)
+void free_unpresented_memory(const gt3r::render::GpuContext& gpu) {
+    const char* driver = gpu.gles() ? nullptr : gpu.driver_name();
+    if (!driver || std::strcmp(driver, "vulkan") != 0) return;
+    SDL_Window* window = SDL_GetRenderWindow(gpu.renderer2d()); // (none with a headset: nothing claimed by the renderer)
+    if (!window || !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN)) return;
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu.device());
+    if (!cmd) return;
+    SDL_GPUTexture* none = nullptr;
+    SDL_AcquireGPUSwapchainTexture(cmd, window, &none, nullptr, nullptr);
+    SDL_SubmitGPUCommandBuffer(cmd);
 }
 
 } // namespace
@@ -374,7 +392,6 @@ bool App::init(int argc, char** argv) {
         if (!device_test && msaa() != gpu_->msaa()) gpu_->set_msaa(msaa());
         if (device_test) device_test_setup();
         gpu_->warm_pipelines();
-        gt4_pipelines_.start(*gpu_);
         prepare_rendering_passes();
         if (!run_.windowless) gt3r::platform::keep_composited(window_); // (macOS: no switching between the display's two ways of showing a full screen)
     } else {
@@ -390,6 +407,7 @@ bool App::init(int argc, char** argv) {
     start_game_keyboard(*this);
     layout_ui(false);
     reset_dynamic_scale();
+    thermal_start();
     apply_frame_limit();
     log_display();
 
@@ -460,6 +478,10 @@ bool App::init(int argc, char** argv) {
     }
     if (scripted_) keep_pace_in_background();
     if (recorder_) apply_sound(); // (no music in a recording)
+#if defined(SDL_PLATFORM_ANDROID)
+    // Files may have returned to a fresh process. Its answer takes priority over the remembered disc.
+    if (disc_path.empty() && !device_test) disc_picker_.take(disc_path, last_error_);
+#endif
     if (disc_path.empty()) disc_path = remembered_disc();
     if (!disc_path.empty()) last_error_ = open_disc(disc_path);
     if (benchmark_) {
@@ -574,6 +596,8 @@ std::string App::open_disc(const std::string& path) {
     vfs_->set_wheel_dirs({"wheel/lod/", "wheel/menu/"}); // (mod wheels' rims served where the disc keeps its: formats/db/mod_wheels.h)
     vfs_->set_course_recipes(course::mod_course_recipes(&disc_->volume())); // (the mods' course recipes at crs/<label>: formats/course/course_recipe.h)
     vfs_->scan_mods(mods_dir(), &config_);
+    apply_mod_shaders(); // (compiled on a thread)
+    pcsx2_relister_.start(*vfs_);
     gt3r::ui_font::set_borrowed_font(disc_letters(*vfs_, disc_->info().language));
     use_texture_packs();
     // Remembered as an absolute path, so a launch from another folder finds it.
@@ -637,6 +661,9 @@ void App::show_open_dialog() {
         if (const char* path = SDL_getenv("GT4R_DIALOG")) request_disc(path);
         return;
     }
+#if defined(SDL_PLATFORM_ANDROID)
+    disc_picker_.start(last_error_);
+#else
 #if defined(SDL_PLATFORM_IOS)
     // iOS: the Files app's picker (SDL has no file dialog there); the image is read where it is, never copied.
     if (gt3r::platform::show_document_picker(window_, kDiscFilters, SDL_arraysize(kDiscFilters), [this](std::string path) {
@@ -651,6 +678,7 @@ void App::show_open_dialog() {
     gt3r::platform::show_file_window(window_, request, kDiscFilters, int(SDL_arraysize(kDiscFilters)), [this](std::string path, std::string) {
         if (!path.empty()) request_disc(std::move(path));
     });
+#endif
 }
 
 void App::request_disc(std::string path) {
@@ -834,6 +862,9 @@ SDL_AppResult App::iterate() {
     chosen.swap(dialog_result_);
     mod.swap(dropped_mod_);
     SDL_UnlockMutex(dialog_mutex_);
+#if defined(SDL_PLATFORM_ANDROID)
+    if (disc_picker_.pending()) disc_picker_.take(chosen, last_error_);
+#endif
     if (!mod.empty() && disc_) push(make_settings_screen(*this, kModsPage, mod)); // a .zip dropped: the Mods page installs it
     if (!chosen.empty()) {
         last_error_ = open_disc(chosen);
@@ -845,6 +876,7 @@ SDL_AppResult App::iterate() {
 
     apply_screen_changes();
     updates().poll(*this);
+    if (vfs_ && pcsx2_relister_.finish(*vfs_)) use_texture_packs(); // (a registered pack's pictures changed)
     Scoreboard::poll(*this);
     music_.poll();
     // (the song a run ended on, for the next run's [music] next_race = same, and the next start's)
@@ -1028,6 +1060,7 @@ SDL_AppResult App::iterate() {
             gpu_wait_ms_ = double(SDL_GetTicksNS() - before_present) / 1e6;
         }
         if (!run_.windowless) SDL_RenderPresent(renderer_);
+        else if (gpu_) free_unpresented_memory(*gpu_);
         if (gpu_) gpu_->frame_presented();
     }
     gt3r::global_profiler().end_frame();
@@ -1063,6 +1096,7 @@ SDL_AppResult App::iterate() {
             if (s > gpu_->render_scale()) detail_.resolution_went_up();
             gpu_->set_render_scale(s);
         }
+    thermal_frame(wall_ms, judged);
     end_ticks_ = SDL_GetTicksNS();
     if (benchmark_) {
         benchmark_->note_frame(now, end_ticks_, double(end_ticks_ - now) / 1e6, double(update_end - update_start) / 1e6,
@@ -1155,7 +1189,13 @@ SDL_AppResult App::event(const SDL_Event& e) {
             set_video(v);
         }
     }
-    if (e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED) apply_frame_limit(); // (another display's rate)
+    // GT3Activity reports changes of refresh even when the surface stays the same. A resumed surface needs its own vote.
+    if (e.type == SDL_EVENT_DID_ENTER_FOREGROUND) thermal_resumed_ = true;
+    if (e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED) {
+        thermal_top_hz_ = 0;
+        if (thermal_on_) thermal_start();
+    }
+    if (e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED || e.type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) apply_frame_limit();
     if (e.type == SDL_EVENT_WINDOW_SAFE_AREA_CHANGED || e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || e.type == SDL_EVENT_DID_ENTER_FOREGROUND)
         display_insets_.reset(), insets_retry_ = 0; // (asked again: a turn, a folding phone)
     // Songs copied in while the game was away (the Files app on phones), music access allowed or taken back meanwhile; no songs
@@ -1251,7 +1291,6 @@ void App::shutdown() {
 #if GT3R_XR
     xr_.reset(); // (its canvases and swapchains before the renderer and the device)
 #endif
-    gt4_pipelines_.stop();
     if (gpu_) gpu_.reset(); // (its renderer goes with it)
     else if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);

@@ -34,6 +34,7 @@
 #include "platform/music_folder.h"
 #include "platform/render_scale.h"
 #include "platform/user_files.h"
+#include "render/mod_shaders.h"
 #include "vfs/mod_archive.h"
 
 #include <algorithm>
@@ -272,7 +273,10 @@ private:
         case kViews: return views(app);
         case kDisc: return disc(app);
         case kBoard: return board(app);
-        default: return mod_.empty() ? mods(app) : mod(app);
+        default:
+            // Both the list and a mod's details show counts, including for disabled mods after a rescan.
+            if (app.vfs()) app.vfs()->list_textures();
+            return mod_.empty() ? mods(app) : mod(app);
         }
     }
 
@@ -313,12 +317,16 @@ private:
         }
         rows_.choice("VSync", {"Lowest input delay", "No tearing"}, v.vsync, [set](size_t i) { set([&](auto& n) { n.vsync = i == 1; }); });
         {
-            const double hz = app.refresh_rate(), rate = settings::limited_rate(hz, true);
+            const double hz = app.frame_rate_setting_hz(), rate = settings::limited_rate(hz, true);
             const std::string all = hz > 0 ? "The display's, " + std::to_string(int(std::lround(hz))) + " fps" : "The display's";
             const std::string less = rate > 0 ? std::to_string(int(std::lround(rate))) + " fps" : hz > 0 ? all : "60 fps";
             PageRow& r = rows_.choice("Frame rate", {all, less}, v.limit_60fps, [set](size_t i) { set([&](auto& n) { n.limit_60fps = i == 1; }); });
             if (hz > 0 && rate <= 0) r.enabled = false, r.value = all;
         }
+#if defined(SDL_PLATFORM_ANDROID) && !GT3R_XR
+        // ([video] thermal: the frame rate stepped down as the device warms and back up as it cools; app/app_thermal.cpp)
+        rows_.choice("Thermal control", {"Automatic", "Off"}, !v.thermal, [set](size_t i) { set([&](auto& n) { n.thermal = i == 0; }); });
+#endif
         rows_.choice("Frame rate counter", {"Hidden", "Shown"}, v.show_fps, [set](size_t i) { set([&](auto& n) { n.show_fps = i == 1; }); });
         rows_.slider("Gamma", v.gamma, gt3r::render::kGammaMin, gt3r::render::kGammaMax, gt3r::render::kGammaStep,
                      [](float g) {
@@ -378,7 +386,8 @@ private:
         const std::vector<settings::Resolution> sizes = settings::resolutions(automatic, v.dynamic_resolution ? std::max(automatic, gt3r::platform::dynamic_ceiling(pw, ph)) : automatic,
                                                                               gt3r::platform::supersample_limit(float(pw), float(ph)));
         names.clear();
-        for (const settings::Resolution& r : sizes) names.push_back(r.name);
+        const auto [picture_w, picture_h] = settings::race_picture_pixels(v.aspect, pw, ph); // (a split screen's views share it)
+        for (const settings::Resolution& r : sizes) names.push_back(settings::resolution_name(r, picture_w, picture_h)); // (its pixels beside the percent)
         rows_.choice("3D resolution", names, settings::resolution_index(sizes, v.render_scale), [set, sizes](size_t i) { set([&](auto& n) { n.render_scale = sizes[i].scale; }); }).enabled = app.gpu() != nullptr;
         std::string lowered = "Lowered when the GPU is too slow";
         if (const auto* d = app.dynamic_scale()) lowered += " (now " + settings::percent(d->scale()) + ")";
@@ -1209,6 +1218,7 @@ private:
         if (!m.makers.empty()) add(count_text(m.makers.size(), "maker", "makers"));
         if (!m.cars.empty()) add(count_text(m.cars.size(), "car", "cars"));
         if (m.texture_count() != 0) add(count_text(m.texture_count(), "texture", "textures"));
+        if (!m.shaders.empty()) add(count_text(m.shaders.size(), "shader pass", "shader passes"));
         return out.empty() ? "nothing this game reads" : out;
     }
 
@@ -1300,11 +1310,23 @@ private:
         rows_.info("Holds", contents(*m));
         if (!m->author.empty()) rows_.info("By", m->author);
         for (const std::string& line : Ui::wrap(m->description, 560)) rows_.info(line, "");
+        mod_shader_errors(app, *m);
         mod_makers(app, *m);
         mod_cars(app, *m);
         mod_events(app, *m);
         if (!m->liveries.empty())
             rows_.info("Liveries", count_text(m->liveries.size(), "livery", "liveries") + ", on the color page when you buy the car");
+    }
+    // A mod's shader passes that are not drawn (the engine's render/mod_shaders.h), each with the first of the compiler's
+    // messages (all of them in the log).
+    void mod_shader_errors(App& app, const gt3r::ModInfo& m) {
+        gt3r::render::ModShaders* shaders = app.gpu() ? app.gpu()->mod_shaders() : nullptr;
+        if (!shaders || !m.active()) return;
+        for (const gt3r::render::ModShaders::Error& e : shaders->errors()) {
+            if (std::find(m.shaders.begin(), m.shaders.end(), e.path) == m.shaders.end()) continue;
+            const size_t slash = e.path.find_last_of("/\\");
+            rows_.info((slash == std::string::npos ? e.path : e.path.substr(slash + 1)) + " is not drawn", e.message.substr(0, e.message.find('\n')));
+        }
     }
     // A mod's events (formats/db/mod_events.h): each one's title and hall, or why it is not in the game, and what of its file
     // this game does otherwise or leaves out.
