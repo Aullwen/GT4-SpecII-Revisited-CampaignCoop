@@ -155,7 +155,10 @@ TEST(mod_car_file) {
         CHECK(side(base + "driver_side = LEFT\n") == true && side(base + "driver_side = right\n") == false);
         CHECK(side(base + "driver_side = left\n[model]\ndriver = right\n") == false);
         CHECK(side("[model]\ndriver = left\n" + base) == true); // ([model] first in the file: it still counts)
-        CHECK(!db::parse_mod_car(base + "[model]\ndriver = middle\n", &error) && error.find("driver") != std::string::npos);
+        // (the same key's yes and no, the figure shown or left out, name no side)
+        CHECK(!side(base + "[model]\ndriver = no\n") && !side(base + "[model]\ndriver = yes\n"));
+        const auto sided = db::parse_mod_car(base + "[model]\ndriver = left\n", &error);
+        CHECK(sided && sided->driver);
         CHECK(!db::parse_mod_car(base + "driver_side = both\n", &error) && error.find("driver_side") != std::string::npos);
         std::vector<std::string> warnings;
         CHECK(db::parse_mod_car(base + "[model]\ndriver = left\n", &error, &warnings));

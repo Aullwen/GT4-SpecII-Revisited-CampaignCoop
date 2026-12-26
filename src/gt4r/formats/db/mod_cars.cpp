@@ -388,7 +388,10 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                     }
                     if (d.exhausts.empty()) return fail("[model] exhaust: expected 'x y z [dx dy dz]'");
                 } else if (key == "driver") {
-                    d.driver = yes(v);
+                    // yes / no: the driver figure shown or left out; left / right: shown, on that side.
+                    const std::string how = to_lower(v);
+                    if (how == "left" || how == "right") d.driver = true, d.model_driver_left = how == "left";
+                    else d.driver = yes(v);
                 } else if (key == "wing") {
                     const std::vector<std::string> ws = words(v);
                     if (ws.size() != 4) return fail("[model] wing: expected 'x y z width'");
@@ -400,10 +403,6 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                     }
                     if (!(f[3] > 0)) return fail("[model] wing: width must be positive");
                     d.wing = ModCarDef::WingSpec{{f[0], f[1], f[2]}, f[3]};
-                } else if (key == "driver") {
-                    const std::string side = to_lower(v);
-                    if (side != "left" && side != "right") return fail("[model] driver is left or right, not '" + v + "'");
-                    d.model_driver_left = side == "left";
                 } else known = false;
             } else if (sn.rfind("material.", 0) == 0) {
                 // [material.<name>]: the settings of the body's materials whose names contain <name>
