@@ -31,6 +31,7 @@
 #include "render/dynamic_scale.h"
 #include "render/gamma_pass.h"
 #include "render/gpu_context.h"
+#include "render/race_timing.h"
 #include "render/thermal_governor.h"
 #include "scene/model.h"
 #include "vfs/pcsx2_relister.h"
@@ -78,6 +79,8 @@ public:
     // A race's display under the menu layout's touch buttons (its pause, its replays): L1, SEL, START and R1 in one row at the top's
     // middle, clear of the display's place and best lap at the corners (a place the player gave them in [touch] stays theirs).
     virtual bool touch_top_row() const { return false; }
+    // Active driving or replay frames, excluding a paused or still picture.
+    virtual bool active_race() const { return false; }
     // Read from every controller and the keyboard, whatever player 1's are: pages that choose the controllers.
     virtual bool menu_input_any_device() const { return false; }
     // A file dropped on the window that this screen takes itself (it gets the event); else a .zip is a mod to install and
@@ -445,6 +448,8 @@ private:
     gt3r::platform::ThermalMonitor thermal_monitor_;
     gt3r::render::ThermalGovernor thermal_;
     bool thermal_on_ = false;
+    bool race_logging_ = false;
+    gt3r::render::RaceDiagnostics race_diagnostics_;
     float thermal_top_hz_ = 0;    // the fastest refresh Android has chosen for this display without a request
     float thermal_hz_asked_ = -1; // the display mode last asked for (0: the system's choice)
     void* thermal_surface_ = nullptr; // the window surface it was asked for on
