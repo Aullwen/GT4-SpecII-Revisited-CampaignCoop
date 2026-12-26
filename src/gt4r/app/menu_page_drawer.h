@@ -711,7 +711,7 @@ private:
         project_ = &project;
         auto [it, fresh] = kanji_fonts_.try_emplace(project.language());
         if (fresh && vfs_)
-            for (const std::string& path : menu::kanji_font_paths(project.language())) {
+            for (const std::string& path : menu::kanji_font_paths(project.language(), app_ && app_->disc() && app_->disc()->info().specii)) {
                 const std::optional<Bytes> file = vfs_->read(path);
                 if (!file) continue;
                 try {

@@ -536,7 +536,9 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
         const bool prologue_test = event && sdb->prologue() && event->label.rfind("l0p", 0) == 0;
         const bool training = event && !sdb->prologue() && (sequence == "mission" || is_license(sequence)); // (no draw: the pool in its order)
         std::vector<sim::ai::GridEntry> grid;
-        if (!training) grid = sim::ai::grid_for(events, asked, random);
+        // A grid of one car with no opponents chosen (Quick race's with none) is the player alone: no draw from the event's pool.
+        const bool alone = q.max_entry == 1 && asked.entries.empty();
+        if (!training && !alone) grid = sim::ai::grid_for(events, asked, random);
         if (!asked.entries.empty())
             for (size_t i = 0; i < grid.size() && i < paints.size(); ++i) {
                 if (!grid[i].player && grid[i].paint < 0) grid[i].paint = paints[i];
@@ -581,7 +583,7 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
             }
         }
         if (!setup.opponents.empty()) setup.cars = int(setup.opponents.size()) + 1;
-        else if (event && event->grid > 1) LOG_WARN("Drive: the event %s has no opponents: the default field races", q.race.c_str());
+        else if (event && event->grid > 1 && !alone) LOG_WARN("Drive: the event %s has no opponents: the default field races", q.race.c_str());
         // (An arcade race of a car without an event's row: sample_entry_6, the original's, whatever its number of cars; it counts fuel.)
         const std::string race = q.race.empty() && (q.sequence == "single_race" || setup.sequence == "single_race") ? std::string("sample_entry_6") : q.race;
         if (const std::optional<db::RaceEvent> e = db::find_event(events, race, region_of(app))) setup.pace = sim::ai::pace_for(*e), setup.event_row = e->bytes;

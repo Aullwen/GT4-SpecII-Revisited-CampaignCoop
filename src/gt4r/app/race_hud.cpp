@@ -397,7 +397,7 @@ RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
             m.fonts = menu::read_fonts(*file);
             m.spacing = menu::read_font_spacing(*file);
         }
-        if (const std::string path = menu::race_kanji_font_path(region); !path.empty())
+        if (const std::string path = menu::race_kanji_font_path(region, app.disc()->info().specii); !path.empty())
             if (const std::optional<Bytes> file = app.vfs()->read(path); file && menu::KanjiFont::is_font(*file)) {
                 m.kanji = menu::KanjiFont::parse(*file);
                 m.kanji_cells = std::make_unique<KanjiCells>(m.r);
