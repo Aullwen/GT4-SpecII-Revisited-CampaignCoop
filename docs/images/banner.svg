@@ -123,7 +123,7 @@
   <!-- platform strip -->
   <path d="M150 495 H1090 L1055 555 H115 Z" fill="url(#red)" stroke="#ff6a6a" stroke-width="2"/>
   <ellipse cx="560" cy="555" rx="380" ry="6" fill="#ff4040" filter="url(#glow)"/>
-  <text x="600" y="538" text-anchor="middle" font-family="Noto Sans" font-weight="900" font-style="italic" font-size="31" letter-spacing="3" fill="#fff" filter="url(#shadow)">WINDOWS • LINUX • MACOS • ANDROID • VR</text>
+  <text x="602" y="535" text-anchor="middle" font-family="Noto Sans" font-weight="900" font-style="italic" font-size="26" letter-spacing="2" fill="#fff" filter="url(#shadow)">WINDOWS • LINUX • MACOS • ANDROID • iPHONE/iPAD • VR</text>
 
   <!-- tagline -->
   <path d="M20 597 H55 M1145 597 H1180" stroke="#cfd6e2" stroke-width="2"/>
