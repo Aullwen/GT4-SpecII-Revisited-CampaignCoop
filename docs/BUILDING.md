@@ -16,6 +16,17 @@ This page has the platform details.
 | iOS arm64 (iPhone, iPad; and the Simulator) | Apple Clang (Xcode generator) | the app builds unsigned for devices and the Simulator (a signed build ❓ not made here); runs in the Simulator (2D only); see [iOS](#ios) |
 | Meta Quest (Android arm64-v8a, `-Pquest`) | NDK 27 Clang (Gradle), SDL's development branch | debug builds; Quest release packages are not made by the main workflow; see [docs/VR.md](VR.md) |
 
+### Reading slow-frame warnings
+
+When a frame spends over 250 ms before presentation, `gt4r.log` breaks that time down by phase.
+The race timings give more detail within those phases. Race steps include sound
+updates, and feedback measures sending commands to the controller. Scene setup and drawing measure
+time on the game thread, including any waits for the graphics driver.
+
+The disc read count and time cover calls from that thread to the ISO or CHD reader. They include
+waiting for another reader and decoding CHD hunks. Background reads and unpacking volume files are excluded.
+Presentation and long gaps between frames have their own warnings.
+
 ## Tests
 
 `gt4r_tests` runs the unit tests; with `GT4R_DISC` (disc images separated by `;`) also the ones that read a disc:
