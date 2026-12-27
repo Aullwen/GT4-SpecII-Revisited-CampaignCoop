@@ -477,6 +477,22 @@ and their glow on the road. Only a body of your own reads it; a borrowed body ke
 
 This needs a build made after 1.0.0-rc2.
 
+#### Exhaust smoke
+
+```ini
+[exhaust_smoke]
+color = black   ; black (sooty), gray, white, #RRGGBB, or three numbers of 0 to 1
+amount = 1.0    ; how thick: 0 to 4
+idle = 0.08     ; the share of it off the throttle: 0 (none) to 1 (always smoking)
+size = 1.0      ; how big the puffs grow: 0.25 to 3
+```
+
+With this section the car smokes from its exhaust ends, a diesel's black smoke for one: thickest when the throttle opens
+and at low revs under load, thinner at high revs, a haze at idle. Every key may be left out. The smoke comes from the
+`exhaust` ends above, or from the disc car's own with a borrowed body; a car without any has none. It is only a picture:
+it changes nothing of how the car drives. A value that cannot be read gives a warning and keeps its default. Older builds
+do not know the section: the car loads there without smoke.
+
 #### The driver
 
 ```ini
