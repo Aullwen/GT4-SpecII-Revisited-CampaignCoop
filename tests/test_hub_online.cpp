@@ -38,10 +38,10 @@ TEST(disc_hub_back_to_the_game) {
         menu::ask_for_place(*f.rt, place);
         const bool map = std::string(place) == "gtmode" && f.rt->game().valid_game_data;
         CHECK(f.rt->finished() && !f.rt->race_request());
-        CHECK_EQ(f.rt->wanted_project(), std::string(map ? "gtmode" : "arcade"));
+        CHECK(f.rt->wanted_project() == (map ? "gtmode" : "arcade"));
         CHECK(f.rt->advance());
         for (int i = 0; i < 600 && f.page() != "TopRoot"; ++i) f.rt->update();
-        CHECK_EQ(f.page(), std::string("TopRoot"));
+        CHECK(f.page() == "TopRoot");
         CHECK(f.clean());
     }
 }
