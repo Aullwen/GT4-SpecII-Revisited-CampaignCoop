@@ -1245,7 +1245,9 @@ TEST(mod_car_parts_on_the_disc) {
         const int t = e.type(), c = e.category();
         CHECK(c == 0 || e.rest[1] == db::FitEntry::kNotSold || t == 20 || t == 25 || t == 26 || (t == 1 && c == 1) || (t == 3 && c == 3));
         CHECK(!db::part_row(sdb, db::PartId(e.code)).empty());
-        if (t == 20 && c == 1) CHECK(rd16(db::part_row(sdb, db::PartId(e.code)), 4) == 4321), ++sold;
+        if (t != 20 || c != 1) continue;
+        CHECK(rd16(db::part_row(sdb, db::PartId(e.code)), 4) == 4321);
+        ++sold;
     }
     CHECK(sold == 1);
     sim::Equipment eq;
