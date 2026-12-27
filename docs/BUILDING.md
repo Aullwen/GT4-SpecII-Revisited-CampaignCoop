@@ -14,7 +14,7 @@ This page has the platform details.
 | Windows x64 | MSVC 2022 | builds, no-disc tests pass; package starts; see [Windows](#windows) |
 | Android arm64-v8a + x86_64 | NDK 27 Clang (Gradle) | the APK builds, debug and signed release; see [android/README.md](../android/README.md) |
 | iOS arm64 (iPhone, iPad; and the Simulator) | Apple Clang (Xcode generator) | the app builds unsigned for devices and the Simulator (a signed build ❓ not made here); runs in the Simulator (2D only); see [iOS](#ios) |
-| Meta Quest (Android arm64-v8a, `-Pquest`) | NDK 27 Clang (Gradle), SDL's development branch | debug builds; Quest release packages are not made by the ReSpecII workflow; see [docs/VR.md](VR.md) |
+| Meta Quest (Android arm64-v8a, `-Pquest`) | NDK 27 Clang (Gradle), SDL's development branch | debug builds; Quest release packages are not made by the main workflow; see [docs/VR.md](VR.md) |
 
 ## Tests
 
@@ -382,7 +382,7 @@ The key's certificate fingerprint (SHA-256) is in the job's log; it is the same 
 
 ### Each release
 
-For GT4 R-Spec, make the release from the `ReSpecII` branch through GitHub Actions. Update
+For GT4 R-Spec, make the release from the `main` branch through GitHub Actions. Update
 the version in `CMakeLists.txt` (`project(GT4SpecIIRevisited VERSION x.y.z)`) and add a matching
 `# GT4 R-Spec x.y.z` section in `docs/RELEASE_NOTES.md`. Then run the **build** workflow
 with `platforms=all` and `release_tag=vx.y.z` (for example `v0.9.8`). On this branch, `all` means
@@ -416,10 +416,10 @@ checks the repository's visibility as it runs, rewrites the same `SHA256SUMS` an
 release's files.
 
 **A test without a tag:** a manual run with `release_tag` set runs the same path into a draft of
-that name and makes no git tag. For the SpecII release platforms, use `ReSpecII` and `platforms=all`:
+that name and makes no git tag. For the SpecII release platforms, use `main` and `platforms=all`:
 
 ```bash
-gh workflow run build.yml --repo sxdot/GT4-SpecII-Revisited --ref ReSpecII -f platforms=all -f release_tag=v0.9.8
+gh workflow run build.yml --repo sxdot/GT4-SpecII-Revisited --ref main -f platforms=all -f release_tag=v0.9.8
 gh release delete v0.9.8 --repo sxdot/GT4-SpecII-Revisited --yes     # only if discarding the draft
 ```
 

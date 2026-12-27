@@ -1,6 +1,6 @@
 # Next release: what has changed since 1.1.1
 
-The running list for the next release post. Add a line here when something is merged into `ReSpecII`. At release time, copy
+The running list for the next release post. Add a line here when something is merged into `main`. At release time, copy
 everything between the two lines marked **POST** into [RELEASE_NOTES.md](RELEASE_NOTES.md) under `# GT4 R-Spec <version>`, then
 empty this file for the version after it. The [notes for us](#notes-for-us-not-for-the-post) at the end stay out of the post.
 
@@ -76,7 +76,7 @@ Finish any suspended race before you update: a suspended race only resumes in th
 ### Mod cars: sounds
 - **Every mod car can have its own sounds** without changing any other car: engine, exhaust (also a different one per muffler), turbo whistle, blow-off valve, gear whine and backfire
 - The sounds travel with the car online, so other players hear them too
-- **Sound pack tool:** `tools/soundpack.py` makes engine and exhaust sounds from WAV recordings, with a guide in [MODDING.md](https://github.com/sxdot/GT4-SpecII-Revisited/blob/ReSpecII/docs/MODDING.md#sound-packs)
+- **Sound pack tool:** `tools/soundpack.py` makes engine and exhaust sounds from WAV recordings, with a guide in [MODDING.md](https://github.com/sxdot/GT4-SpecII-Revisited/blob/main/docs/MODDING.md#sound-packs)
 
 ### Mod cars: parts and tuning
 - **Mod cars choose their own parts:** which ones they come with, which ones the tune shop sells and what those cost. Before, a mod car always had its donor car's parts
@@ -109,7 +109,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 7. with PSP cars and LM Restoration
 8. with PSP cars, LM Restoration and the music patch
 
-**Every other image is still refused.** The checksums are in the [README](https://github.com/sxdot/GT4-SpecII-Revisited/blob/ReSpecII/README.md). They can all meet in the same lobbies, but a car that a patch adds or changes can only race when every player's disc has the same one.
+**Every other image is still refused.** The checksums are in the [README](https://github.com/sxdot/GT4-SpecII-Revisited/blob/main/README.md). They can all meet in the same lobbies, but a car that a patch adds or changes can only race when every player's disc has the same one.
 
 ### Races of more than six cars
 - **The start list shows the whole field:** the page before a race used to stop at six cars, however many were racing. It now opens around your own place, and Up / Down, L1 / R1, the mouse wheel or a tap go through the rest
@@ -172,7 +172,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 ## Notes for us, not for the post
 
-### Not in `ReSpecII` yet: add to the post only once merged
+### Not in `main` yet: add to the post only once merged
 
 | Branch | What it would add |
 |---|---|
@@ -184,7 +184,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 ### To do before publishing
 
 - [ ] Set the version in `CMakeLists.txt` (still 1.1.1)
-- [ ] Update the live relay (arch-build) to the one built from `ReSpecII`: without it races of this version cannot be watched. It interrupts open lobbies, so only on sx's word
+- [ ] Update the live relay (arch-build) to the one built from `main`: without it races of this version cannot be watched. It interrupts open lobbies, so only on sx's word
 - [ ] Set the relays' `latest` and `min_online` to the new version
 - [ ] Check that the Watch button on gtmods.site opens a race with the release build
 

@@ -1,6 +1,6 @@
 # Android build
 
-On the `ReSpecII` branch, the release app is named **GT4 R-Spec** and uses application ID
+On the `main` branch, the release app is named **GT4 R-Spec** and uses application ID
 `org.gt4revisited.gt4r.specii`; it installs beside the separate GT4 Revisited app with separate saves and settings.
 
 GT4 R-Spec for Android phones and tablets: one APK for arm64-v8a and x86_64, Android 7.0
