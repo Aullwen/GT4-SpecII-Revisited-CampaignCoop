@@ -11,6 +11,7 @@
 
 #include "formats/model/gltf.h"
 #include "race/car_lamp_list.h"
+#include "gt4r/formats/db/mod_car_parts.h"
 #include "gt4r/formats/db/specdb.h"
 #include "game/data/mod_car_dealer.h"
 
@@ -124,6 +125,21 @@ struct ModCarDef {
     // that starts so)
     std::vector<std::string> opponent_races;
 
+    // [parts], [parts.prices]: the parts it comes with and those the tune shop sells for it (mod_car_parts.h)
+    ModCarParts parts;
+
+    // [sounds] the car's own sounds in place of its engine number's and the game's (files from the mod's folder): the engine's
+    // and the exhaust's banks ("ENGN", tools/soundpack.py), the exhaust's by the muffler fitted (sports, semi-racing, racing),
+    // the turbo's whistle, the blow-off valve, the gears' whine and the exhaust's pops (audio/mod_car_sound.h).
+    struct Sounds {
+        std::string engine, exhaust, turbo, blow_off, gear_whine;
+        std::array<std::string, 3> exhaust_by;
+        std::array<std::string, 2> backfire; // (a pop is one of the two by chance; one alone is both)
+        std::vector<const std::string*> files() const; // those named, each once
+        bool any() const { return !files().empty(); }
+    };
+    Sounds sounds;
+
     // [raw.<TABLE>] bytes of the car's own rows of a table (its clones of the donor's).
     // [raw.<TABLE>.all] writes every cloned row of that table; [raw.<TABLE>.<n>] writes the n-th cloned row (0 = stock).
     struct Poke {
@@ -198,6 +214,8 @@ public:
     void extend(const std::string& pool, Strings& s) const;
     // A mod car's CARS/<code> file (the parts that fit it); none for any other code.
     std::optional<Bytes> car_file(u64 code) const;
+    // What a mod car comes with past its parts as sold ([parts]), by its GENERIC_CAR row; null: nothing, as every disc car.
+    const ModCarExtraParts* extra_parts(u32 car_id) const;
     // A race's pool of opponents with the cars that join it ([opponent] races); none for a race none joins.
     std::optional<Bytes> race_file(u32 race_row) const;
 
@@ -242,6 +260,7 @@ private:
     std::vector<PaintGroup> paint_groups_;                                         // VARIATION<language>
     std::vector<Names> names_;                                                     // CAR_NAME_<language>, CAR_VARIATION_<language>
     std::map<u64, Bytes> car_files_;
+    std::map<u32, ModCarExtraParts> extra_parts_; // by GENERIC_CAR row
     std::map<u32, Bytes> race_files_; // by RACE row
     // What each car added (by label): its rows and labels by table, its paint group's id, its CARS/ file, its ENEMY_CARS rows.
     struct Owned {

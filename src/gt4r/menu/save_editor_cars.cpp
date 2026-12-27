@@ -274,7 +274,7 @@ std::vector<SaveEditor::PartKind> SaveEditor::parts(int slot) {
         for (int cat = 0; cat < n; ++cat) {
             PartOption o;
             o.category = cat;
-            const bool exists = row.type == 31 ? cat == 1 : method(c, "isExistParts", {type, Value::integer(cat)}).truthy();
+            const bool exists = (row.type != 31 || cat == 1) && method(c, "isExistParts", {type, Value::integer(cat)}).truthy();
             const bool none = cat == 0 && (removable || row.permanent) && !exists;
             if (!exists && !none) continue;
             if (none && row.permanent && as_sold > 0) continue; // (work the car comes with is not undone)
