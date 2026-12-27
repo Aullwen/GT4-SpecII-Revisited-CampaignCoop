@@ -34,6 +34,7 @@ Finish any suspended race before you update: a suspended race only resumes in th
 - **R-Spec Menu and Settings** (the old GT4R menu) are now pages of the game's own menus, with its pictures, fonts, sounds and page changes. Controls, Saved games, Quick race, Event creator, Car database and Save editor have the new look too
 - **Menus fill a wide screen:** the lobby, the leaderboard and the GT Mode map use the full width, and the other pages' backgrounds reach the edges. Text and buttons keep their normal shape. To go back, set **Settings > Display > Game menus** to 4:3
 - **R-Spec button:** a small button at the top left of the title and the GT Mode map, with a PlayStation or Xbox icon to match your controller
+- **Go Back and Exit Game:** the green button in the R-Spec Menu takes you back to the title or the GT Mode map you came from, and a new red one closes the game
 - **Title screen:** Leaderboards, R-Spec Settings and Resume Race are in the title's own list
 - **Suspend & Exit** is in the pause menu itself
 - **Questions and notices** use the game's own dialog box
@@ -160,7 +161,6 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 | Branch | What it would add |
 |---|---|
 | `car-select-layer` | PR 78's car select layer; the start list scrolls in races of more than six cars; Arcade's race page shows every car's power in the unit of its heading |
-| `menu-back-exit` | R-Spec Menu: the green sign goes back to the game, a red one exits it |
 | `gt3-physics-option` | an option to race with Gran Turismo 3's physics |
 | `gt3-course-roads` | Gran Turismo 3 courses from a mod |
 | `android-armv7-gles` | 32-bit Android (on hold, never run on a device) |
