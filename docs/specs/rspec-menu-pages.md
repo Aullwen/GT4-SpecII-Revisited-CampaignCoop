@@ -28,7 +28,7 @@ scroll), a line of button hints, and the game's line of help.
 
 | Row | Looks like | Pad and keyboard | Mouse and touch |
 | --- | --- | --- | --- |
-| Choice | pull-down button | Left / Right change it, Cross opens its list | press opens the list, press again chooses |
+| Choice | pull-down button | Left / Right change it, Cross opens its list | one press opens the list, one chooses |
 | Slider | bar with the yellow pinch | Left / Right | drag, or press a place |
 | Action | plain row with an arrow | Cross; Square for its second action | press |
 | Information | plain row | can be moved over, to read it all in the help line | |
@@ -58,7 +58,19 @@ L1 / R1 change the tab, Triangle and Circle go back.
 
 ## Checklist
 
-Each entry has to be there, change the same key and do the same thing as on the old page.
+Each entry has to be there, change the same key and do the same thing as on the old page. The screens build one list of rows
+for both looks, so a row's key and action are the same code. Checked on 2026-12-26 by pictures of the old and the new pages
+on a Spec II v1.10 disc (Linux): `[x]` seen on both, `[ ]` not seen here, with the reason.
+
+- [x] The R-Spec Menu, except Resume race (no suspended race in the test saves) and iOS
+- [x] Settings: Display, Audio, Controls, Views & replays, Disc & saves, Mods and Leaderboard, each row
+- [ ] Settings' rows of Android, Windows and VR headsets; a camera's, a song list's and an installed mod's own pages; the
+  leaderboard's times (no server in the test)
+- [x] Controls: the rows, the live inputs, a button's capture opening
+- [x] Saved games, Save editor (a car added and saved), Car database, Quick race (into a race and back), Event creator
+- [x] Developer tools
+- [ ] Resume race, Car wheel texture choice, a controller's on-screen keyboard: not opened in the test
+- [x] The old pages with `GT4R_RSPEC_PAGES=0`; 4:3, 16:9 and 21:9 pictures
 
 ### R-Spec Menu
 Play; Resume race (with a suspended race); Quick race; Event creator; Online battle (a disc that has it); Saved games; Save
