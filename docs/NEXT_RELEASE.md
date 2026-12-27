@@ -100,7 +100,13 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 **Every other image is still refused.** The checksums are in the [README](https://github.com/sxdot/GT4-SpecII-Revisited/blob/ReSpecII/README.md). They can all meet in the same lobbies, but a car that a patch adds or changes can only race when every player's disc has the same one.
 
+### Races of more than six cars
+- **The start list shows the whole field:** the page before a race used to stop at six cars, however many were racing. It now opens around your own place, and Up / Down, L1 / R1, the mouse wheel or a tap go through the rest
+- Arcade's race page shows every car's power in your own unit. The other cars' used to be PS under an HP heading
+- Custom races keep the opponents you chose when you raise their number
+
 ### Fixes
+- Garage cars show the same horsepower in GT Mode's garage, the online lobby and its car picker. An S2000 LM of 545 HP was shown as 553 HP or 544 HP
 - The Mercedes-Benz classics dealer no longer stops with an error at a car without a description
 - A race can be suspended with more than 256 mods installed, and in GT Mode with a Spec II save
 - The car database no longer ends the game over a tune shop list it cannot read
@@ -159,7 +165,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 | Branch | What it would add |
 |---|---|
-| `car-select-layer` | PR 78's car select layer; the start list scrolls in races of more than six cars; Arcade's race page shows every car's power in the unit of its heading |
+| `car-select-layer` | PR 78's car select layer, made for the lobby's older pages: it would have to be redone for the new ones. Its start list and horsepower fixes are in the post |
 | `menu-back-exit` | R-Spec Menu: the green sign goes back to the game, a red one exits it |
 | `gt3-physics-option` | an option to race with Gran Turismo 3's physics |
 | `gt3-course-roads` | Gran Turismo 3 courses from a mod |
