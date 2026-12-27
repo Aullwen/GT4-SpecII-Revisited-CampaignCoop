@@ -1067,7 +1067,7 @@ SDL_AppResult App::iterate() {
     if (gamma_frame_) gamma_pass_->end(video_.gamma); // (after the pictures: they keep the game's own colors)
     const Uint64 render_end = SDL_GetTicksNS();
     render_scope.reset();
-    const bool trace_race = race_logging_ && !held && !unpaced_ && !unjudged_frames_ &&
+    const bool trace_race = race_logging_ && !unpaced_ && !unjudged_frames_ &&
                             !screens_.empty() && screens_.back()->active_race();
     const Uint64 before_present = SDL_GetTicksNS();
     // (The device test's copy: its frames overlap as the game's, their GPU times from fences (GpuContext::time_frames); without
