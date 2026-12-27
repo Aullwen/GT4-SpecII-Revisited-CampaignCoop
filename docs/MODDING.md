@@ -324,7 +324,8 @@ tbk_3 = 12500                          ; credits, optional
 | Tires | `tir_n1` .. `tir_n3` `tir_s1` .. `tir_s3` `tir_r1` .. `tir_r5` `tir_dirt` `tir_snow` (front and rear together) |
 | Other | `wtr_1` `wtr_2` `wtr_3` (weight reduction) `vcd_on` (variable center differential) `rig_on` (body stiffness) |
 
-`sms_on` and `tcs_on` (the driving aids) can be named too. In `shop` and `not_sold`, `muf_*` means every muffler; in `stock`,
+`sms_on` and `tcs_on` (the driving aids) can be named too. In `shop` and `not_sold`, `muf_*` means every muffler and
+`tir_s*` the numbered ones, `tir_s1` to `tir_s3`; in `stock`,
 `muf_stock` means the standard one, or none.
 
 - The standard parts are always the car's: they cost nothing and are not listed. Standard tires are parts like any other,

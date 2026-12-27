@@ -39,6 +39,8 @@ struct PartPick {
     bool names(int t, int c) const { return (t == 26 ? 25 : t) == type && (category == kAny || category == c); }
 };
 std::optional<PartPick> parse_part_pick(std::string_view item);
+// The same for a list: also the numbered parts of one name ("tir_s*": tir_s1, tir_s2 and tir_s3, not tir_snow). Empty: no such part.
+std::vector<PartPick> parse_part_picks(std::string_view item);
 
 // A mod car file's [parts] section; without one (`given` false) the car has its donor's parts.
 struct ModCarParts {

@@ -116,6 +116,13 @@ TEST(mod_car_parts_file) {
     CHECK(!read("[parts]\nshop = none\n").def.parts.sells(1, 1));
     CHECK(read("[parts]\nshop = all, tbk_5\nnot_sold = nos_on\n").def.parts.sells(1, 1));
 
+    // The numbered parts of one name.
+    const Read s = read("[parts]\nshop = tir_s*, tir_r*\nnot_sold = tir_r5\n");
+    CHECK(s.warnings.empty() && s.def.parts.shop.size() == 8 && s.def.parts.sells(25, 3) && s.def.parts.sells(25, 6) && !s.def.parts.sells(25, 10));
+    CHECK(!s.def.parts.sells(25, 0) && !s.def.parts.sells(25, 11) && !s.def.parts.sells(25, 12));
+    CHECK(read("[parts]\nshop = tir_z*, muf_*\n").warned("tir_z*"));
+    CHECK(read("[parts]\nstock = tir_s*\n").warned("no single part"));
+
     // What is wrong is told and passed over.
     CHECK(read("[parts]\nstock = muf_loud, muf_sports\n").warned("muf_loud"));
     CHECK(read("[parts]\nstock = muf_loud, muf_sports\n").def.parts.stock.size() == 1);

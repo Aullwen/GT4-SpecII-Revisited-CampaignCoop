@@ -63,6 +63,20 @@ std::optional<PartPick> parse_part_pick(std::string_view item) {
     return std::nullopt;
 }
 
+std::vector<PartPick> parse_part_picks(std::string_view item) {
+    if (const std::optional<PartPick> p = parse_part_pick(item)) return {*p};
+    std::vector<PartPick> out;
+    if (item.empty() || item.back() != '*' || item.find('_') == std::string_view::npos) return out;
+    const std::string_view start = item.substr(0, item.size() - 1);
+    for (const PartItem& k : kItems) {
+        const std::string_view name = k.item;
+        if (name.size() <= start.size() || name.substr(0, start.size()) != start) continue;
+        const std::string_view rest = name.substr(start.size());
+        if (std::all_of(rest.begin(), rest.end(), [](char c) { return c >= '0' && c <= '9'; })) out.push_back({k.type, k.category, std::string(name)});
+    }
+    return out;
+}
+
 bool ModCarParts::sells(int type, int category) const {
     auto in = [&](const std::vector<PartPick>& list) { return std::any_of(list.begin(), list.end(), [&](const PartPick& p) { return p.names(type, category); }); };
     return (!shop_given || shop_all || in(shop)) && !in(not_sold);

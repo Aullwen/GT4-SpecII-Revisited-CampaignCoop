@@ -463,10 +463,13 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                     for (const std::string& w : words(to_lower(v))) {
                         if (key == "shop" && w == "all") d.parts.shop_all = true;
                         else if (key != "stock" && w == "none") continue;
-                        else if (const std::optional<PartPick> p = parse_part_pick(w); !p) warn("[parts] " + key + ": this game has no part '" + w + "'");
-                        else if (p->category == PartPick::kAny && key == "stock") warn("[parts] stock: '" + w + "' names no single part");
-                        else if (p->category == PartPick::kStandard && key != "stock") warn("[parts] " + key + ": '" + w + "' is always the car's own; only stock takes it");
-                        else (key == "stock" ? d.parts.stock : key == "shop" ? d.parts.shop : d.parts.not_sold).push_back(*p);
+                        else if (const std::vector<PartPick> p = parse_part_picks(w); p.empty()) warn("[parts] " + key + ": this game has no part '" + w + "'");
+                        else if ((p.size() > 1 || p[0].category == PartPick::kAny) && key == "stock") warn("[parts] stock: '" + w + "' names no single part");
+                        else if (p[0].category == PartPick::kStandard && key != "stock") warn("[parts] " + key + ": '" + w + "' is always the car's own; only stock takes it");
+                        else {
+                            std::vector<PartPick>& list = key == "stock" ? d.parts.stock : key == "shop" ? d.parts.shop : d.parts.not_sold;
+                            list.insert(list.end(), p.begin(), p.end());
+                        }
                     }
                     // (nothing it names is a part: a list of mistakes does not empty the shop)
                     if (key == "shop" && d.parts.shop.empty() && !d.parts.shop_all) {
