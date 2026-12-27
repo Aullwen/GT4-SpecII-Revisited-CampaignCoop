@@ -5547,7 +5547,7 @@ public:
                 }
             } catch (const std::exception& e) {
                 LOG_WARN("Drive: the saved replay: %s", e.what());
-                if (online_file) replay_refused(e.what());
+                if (online_file) replay_refused(saved ? e.what() : "the file is damaged or incomplete");
             }
         }
         settings_ = menu::settings_from(setup_.options);
@@ -8963,8 +8963,15 @@ private:
     void take_online_replay(App& app, race::ReplayFile& f) {
         const Bytes* record = f.world_record();
         if (!record) throw FormatError("the file has no race record");
-        auto shown = std::make_shared<const race::ShownRace>(race::ShownRace::decode(f.shown));
-        WorldRecord r = record_in_liveries(f, *record);
+        std::shared_ptr<const race::ShownRace> shown;
+        WorldRecord r;
+        try {
+            shown = std::make_shared<const race::ShownRace>(race::ShownRace::decode(f.shown));
+            r = record_in_liveries(f, *record);
+        } catch (const std::exception& e) {
+            LOG_WARN("Drive: the online replay: %s", e.what());
+            throw FormatError("the file is damaged or was saved by another version");
+        }
         if (shown->cars != r.setup.entries.size() || shown->cars != f.cars.size()) throw FormatError("its cars and their states do not match");
         if (!app.vfs()->exists("crs/" + f.course)) throw FormatError("its course, " + f.course + ", is not on this disc");
         r.overrides.clear(), r.log.clear();
