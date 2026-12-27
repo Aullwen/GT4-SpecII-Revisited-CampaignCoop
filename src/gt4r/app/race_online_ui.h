@@ -35,6 +35,9 @@ public:
     void draw_race(Ui& ui, const net::NetRace& net, const std::vector<Label>& labels, const std::vector<int>& places);
     // Before the start: the players the race waits for.
     void draw_waiting(Ui& ui, const net::NetRace& net);
+    // A race watched: whose car it is, and the keys.
+    void draw_watching(Ui& ui, const net::NetRace& net, size_t car, bool tv);
+    void toggle_hints() { hints_ = !hints_; }
     // Under the results: what they wait for, and the keys (`replay`: the race's replay can be watched).
     void draw_results_hint(Ui& ui, const net::NetRace& net, bool host, bool replay);
     // A race left before its end: the others' list, until the host goes back.
@@ -42,6 +45,7 @@ public:
 
 private:
     net::RaceMessages messages_;
+    bool hints_ = true;
 };
 
 } // namespace gt4r

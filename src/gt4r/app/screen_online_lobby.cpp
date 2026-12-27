@@ -31,6 +31,9 @@
 #include "gt4r/app/presence.h"
 #include "gt4r/net/presence_text.h"
 #include "gt4r/race/replay_file.h"
+#include "gt4r/net/mod_server.h"
+#include "gt4r/net/spectate.h"
+#include "net/join_link.h"
 #include "net/socket.h"
 
 #include <algorithm>
@@ -80,6 +83,8 @@ public:
         rules_.boost = std::clamp(number("boost", 0), 0, 2);
         lobby_name_ = cfg.get("online", "lobby_name").value_or("");
         lobby_private_ = number("lobby_private", 0) != 0;
+        spectators_ = number("spectators", 1) != 0;
+        l.allow_spectators(spectators_);
         player_limit_ = std::clamp(number("player_limit", net::kMaxLobbyPlayers), 2, net::kMaxLobbyPlayers);
         cpu_count_ = std::clamp(number("cpu_count", 0), 0, gt3r::net::kMaxCpuCars);
         choice_.label = cfg.get("online", "car").value_or(cars_ && !cars_->cars().empty() ? cars_->cars().front().label : std::string());
@@ -103,6 +108,7 @@ public:
     }
 
     ~OnlineLobbyScreen() override {
+        stop_watching();
         end_search();
         close_chat();
         if (directory_published_) net::relay_directory().withdraw();
@@ -113,7 +119,7 @@ public:
     }
 
     void update(App& app, double dt) override {
-        if (std::exchange(watching_, false)) app.menu().suppress(), pointer_.clear(); // (back from the last race's replay)
+        if (std::exchange(replay_open_, false)) app.menu().suppress(), pointer_.clear(); // (back from the last race's replay)
         if (!available_) {
             if (app.menu().pressed(PadButton::Triangle) || app.menu().pressed(PadButton::Circle) || app.menu().pressed(PadButton::Cross))
                 app.pop();
@@ -178,7 +184,13 @@ public:
             directory_join_.clear();
             return join;
         }
-        return discord_status().take_join();
+        std::optional<std::string> join = discord_status().take_join();
+        if (join && net::is_watch_link(*join)) { // (a link to watch, opened while the lobby is)
+            std::string server, code;
+            if (gt3r::net::parse_join_link(*join, server, code)) net::request_watch({server, code, true});
+            return std::nullopt;
+        }
+        return join;
     }
 
 private:
@@ -186,7 +198,7 @@ private:
         enum : int { Courses = kFirstSidePage, CarRules, Tires, InternetLobbies, CpuCars, ViewCars, ViewTrack };
     };
     // Our rows of the lobby page.
-    enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay };
+    enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay, kSpectators };
     // The car rules' page.
     enum RulesRow { kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
     // The allowed tires' page: a row per kind, then these.
@@ -351,12 +363,13 @@ private:
 
     void poll_session() override {
         net::Lobby& l = net::lobby();
+        if (!replay_open_ && watch_frame()) return; // (a race asked to be watched waits for a replay's end)
         l.poll(); // (its events come to session_event through Lobby::observe)
         if (l.closed()) {
             l.end();
             return;
         }
-        if (watching_ && l.race_waiting()) { // (a replay is over the lobby: closed first, the race taken once back)
+        if (replay_open_ && l.race_waiting()) { // (a replay is over the lobby: closed first, the race taken once back)
             close_replay_ = true;
             return;
         }
@@ -403,6 +416,14 @@ private:
     }
     void back_from_race() override {
         net::Lobby& l = net::lobby();
+        if (watch_) { // (a race watched: the next one waited for, unless this one was left or lost)
+            watch_->poll();
+            status("", false);
+            open_page(Page::InternetLobbies);
+            if (watch_->state() == net::Spectator::State::Failed) return watch_failed(watch_->error());
+            if (watch_->ended(watched_round_).empty()) stop_watching(), refresh_directory();
+            return;
+        }
         l.end_race();
         ready_ = starting_ = false;
         status("", false); // ("Starting the race..." and the like were the race's: back in the lobby, none)
@@ -410,9 +431,9 @@ private:
         l.enter_sync();
         announce();
         publish_directory();
-        if (new_replay_ && !watch_asked_) status("The race's replay: choose your own name below to watch or save it", false);
+        if (new_replay_ && !replay_asked_) status("The race's replay: choose your own name below to watch or save it", false);
         new_replay_ = false;
-        if (std::exchange(watch_asked_, false)) watch_replay();
+        if (std::exchange(replay_asked_, false)) watch_replay();
     }
 
     void open_course_page() override {
@@ -447,7 +468,7 @@ private:
         return u16(net::lobby().host() ? ghost_ms_ : net::lobby().host_member().rules.ghost_ping_ms);
     }
 
-    Layout lobby_layout() const override { return {{kCpuCars, kViewCars, kLobby}, {kWear, kBoost, kPlayerLimit, kCarRules, kAllowedTires}, last_replay_ ? std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay} : std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs}}; }
+    Layout lobby_layout() const override { return {{kCpuCars, kViewCars, kLobby}, {kWear, kBoost, kPlayerLimit, kSpectators, kCarRules, kAllowedTires}, last_replay_ ? std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay} : std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs}}; }
 
     gt3r::LobbyRow lobby_row(int id) override {
         net::Lobby& l = net::lobby();
@@ -464,6 +485,10 @@ private:
                                                     : "{Cross}: rename   {Left/Right}: make private (code only)");
             break;
         }
+        case kSpectators:
+            r = gt3r::lobby_row_of(kSpectators, "Spectators", !host ? "Set by the host" : spectators_ ? "Allowed" : "Not allowed", host, host,
+                                   host ? "Others may watch your races. Only your connection sends a little more" : "");
+            break;
         case kWear: r = gt3r::lobby_row_of(kWear, "Tire wear", rules.tire_wear ? "On" : "Off", host, host); break;
         case kBoost:
             r = gt3r::lobby_row_of(kBoost, "Boost", kBoostNames[std::clamp(rules.boost, 0, 2)], host, host);
@@ -560,6 +585,13 @@ private:
             if (!host || (!h && !cross)) return;
             rules_.tire_wear = !rules_.tire_wear;
             settings_changed();
+            break;
+        case kSpectators:
+            if (!host || (!h && !cross)) return;
+            spectators_ = !spectators_;
+            l.allow_spectators(spectators_);
+            publish_directory();
+            remember();
             break;
         case kLobby:
             if (!host) return;
@@ -1122,6 +1154,12 @@ private:
     }
     // Into a listed lobby: through its own relay server, as a join link (open_launch_session, on the start page).
     void join_listed(const net::DirectoryLobby& lobby) {
+        if (lobby.watchable) { // (its race is on: nobody can join it now)
+            const auto go = [this, lobby] { start_watching(lobby.relay, lobby.code, lobby.name); };
+            if (!face_) return go();
+            face_ask_ = Question{"Spectate", "Watch this race?", lobby.name, lobby.track_name, "Watch", "Cancel", go};
+            return;
+        }
         gt3r::LaunchSession session;
         session.kind = gt3r::LaunchSession::Kind::Join;
         session.code = lobby.code;
@@ -1130,6 +1168,126 @@ private:
         internet_note_.clear();
         gt3r::request_launch_session(std::move(session));
         open_page(kPageStart);
+    }
+
+    // ---- Watching a lobby's race (net/spectate.h): its session is not joined.
+
+    void start_watching(const std::string& relay, const std::string& code, const std::string& name) {
+        stop_watching();
+        const std::string server = relay.empty() ? online_server(app_.config()) : relay;
+        internet_note_.clear();
+        if (page() != Page::InternetLobbies) open_page(Page::InternetLobbies);
+        auto w = std::make_shared<net::Spectator>();
+        std::string error;
+        if (server.empty()) error = "Choose a relay server first.";
+        else if (w->open(server, code, &error)) {
+            watch_ = std::move(w), watch_name_ = name;
+            return;
+        }
+        watch_failed(error);
+    }
+    void stop_watching() {
+        if (watch_) watch_->close();
+        watch_.reset();
+        watch_packages_.clear(), watch_asked_.clear();
+        watch_name_.clear(), watch_note_.clear(), watched_round_ = 0;
+    }
+    void watch_failed(std::string why) { // (a copy: it may be the client's own text)
+        stop_watching();
+        internet_note_ = why;
+        status(why, true);
+        refresh_directory();
+    }
+    std::string watch_text() const {
+        using S = net::Spectator::State;
+        if (!watch_note_.empty()) return watch_note_;
+        switch (watch_->state()) {
+        case S::Asking: return "Asking the relay server...";
+        case S::Waiting: return "Waiting for the race to start.";
+        default: return "Getting the race...";
+        }
+    }
+    // Each frame while a race is watched for. True: the race began.
+    bool watch_frame() {
+        if (const std::optional<net::WatchRequest> asked = net::take_watch_request()) {
+            if (net::lobby().session().active()) status("Leave this lobby to watch another race.", true);
+            else if (asked->link && other_server(asked->server) && face_) {
+                open_page(Page::InternetLobbies);
+                face_ask_ = Question{"Spectate", "Watch the race of " + rv::format_code(asked->code) + "?", "Another relay server, not yours: " + asked->server, "", "Watch", "Cancel",
+                                     [this, r = *asked] { start_watching(r.server, r.code, ""); }};
+            } else start_watching(asked->server, asked->code, "");
+        }
+        if (!watch_) return false;
+        if (page() != Page::InternetLobbies) return stop_watching(), false; // (gone elsewhere)
+        watch_->poll();
+        if (watch_->state() == net::Spectator::State::Failed) return watch_failed(watch_->error()), false;
+        if (watch_->state() != net::Spectator::State::Ready) return watch_note_.clear(), false;
+        const net::WatchCard card = *watch_->card(); // (a copy: a car installed below sets the disc's side up anew)
+        if (watch_name_.empty()) watch_name_ = card.lobby;
+        net::Lobby& l = net::lobby();
+        if (!card.disc.empty() && card.disc != l.disc_id) return watch_failed("That race is on another disc of the game."), false;
+        gt3r::Vfs* vfs = app_.vfs();
+        const std::string forward = card.course.rfind("r_", 0) == 0 ? card.course.substr(2) : card.course.front() == '_' ? card.course.substr(1) : card.course;
+        if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed("This disc does not have the race's course."), false;
+        if (!watch_cars_here(card)) return false;
+        if (watched_round_ == card.round) return false; // (left already, or just seen)
+        watched_round_ = card.round;
+        watch_note_.clear();
+        net::OnlineRace online = net::race_of(with_stand_ins(card), l.build_car);
+        online.watch = watch_;
+        race(std::move(online));
+        return in_race_;
+    }
+    // The mod cars this disc lacks, from the mod server (as a lobby's: net::Lobby::fetch_packages); false while they come.
+    bool watch_cars_here(const net::WatchCard& card) {
+        net::Lobby& l = net::lobby();
+        for (const net::WatchCard::Car& c : card.cars) {
+            const std::string& hash = c.choice.package;
+            if (hash.empty() || l.server.empty() || !l.wants_package || !l.wants_package(c.choice) || !watch_asked_.insert(hash).second) continue;
+            watch_packages_[hash] = std::make_unique<net::ServerPackage>(l.server, hash, c.choice.package_size);
+        }
+        for (auto it = watch_packages_.begin(); it != watch_packages_.end();) {
+            if (it->second->state() == net::ServerPackage::State::Coming) {
+                watch_note_ = "Getting a mod car (" + std::to_string(it->second->received() / 1024) + " KB)...";
+                return false;
+            }
+            const std::string hash = it->first;
+            const std::unique_ptr<net::ServerPackage> p = std::move(it->second);
+            it = watch_packages_.erase(it);
+            for (const net::WatchCard::Car& c : card.cars)
+                if (c.choice.package == hash) {
+                    std::string why = p->state() == net::ServerPackage::State::Done && l.on_package ? l.on_package(hash, p->take(), c.choice, c.player) : p->error();
+                    if (!why.empty()) LOG_WARN("Watch: %s's car %s: %s", c.player.c_str(), c.choice.label.c_str(), why.c_str());
+                    break;
+                }
+        }
+        return true;
+    }
+    // A car this disc cannot build is shown as its donor, or as any other car: the race itself is not touched by it.
+    net::WatchCard with_stand_ins(net::WatchCard card) {
+        net::Lobby& l = net::lobby();
+        const auto usable = [&](net::CarChoice& c) {
+            if (!l.digest_car || !l.check_car) return false;
+            net::CarChoice t = c;
+            t.digest = l.digest_car(t); // (shown only: its owner's numbers need not be ours)
+            if (!t.digest || !l.check_car(t, net::LobbyLimits{}).empty()) return false;
+            c = t;
+            return true;
+        };
+        for (net::WatchCard::Car& car : card.cars) {
+            if (usable(car.choice)) continue;
+            LOG_WARN("Watch: this disc has no %s (%s's car): another is shown", car.choice.label.c_str(), car.player.c_str());
+            net::CarChoice other;
+            other.label = car.choice.donor, other.automatic = car.choice.automatic;
+            if (!other.label.empty() && usable(other)) {
+                car.choice = other;
+                continue;
+            }
+            other.label = cars_ && !cars_->cars().empty() ? cars_->cars().front().label : std::string();
+            usable(other);
+            car.choice = other;
+        }
+        return card;
     }
 
     // The relay has no lobby with the code: one picked from the list closed since it was listed, so back to the list, without it
@@ -1158,6 +1316,12 @@ private:
         const int rows = back_row + 1;
         internet_sel_ = std::clamp(internet_sel_, 0, rows - 1);
         bool back = false;
+        if (watch_) { // (the note says what it waits for)
+            if (!face_) internet_note_ = "Spectate " + (watch_name_.empty() ? rv::format_code(watch_->code()) : watch_name_) + ": " + watch_text() + "  Back: cancel";
+            pointer_.clear();
+            if (m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) stop_watching(), internet_note_.clear();
+            return;
+        }
         row_pointer(internet_sel_, [&](int row, int, bool cross) {
             if (row < 0 || row == back_row) {
                 open_page(kPageStart);
@@ -1212,10 +1376,10 @@ private:
         for (size_t i = 0; i < lobbies.size(); ++i) {
             const net::DirectoryLobby& lobby = lobbies[i];
             const std::string players = std::to_string(lobby.players.size()) + "/" + std::to_string(lobby.player_limit) +
-                                        (lobby.racing ? " racing" : " waiting");
+                                        (lobby.watchable ? " racing, can be watched" : lobby.racing ? " racing" : " waiting");
             const std::string detail = lobby.track_name.empty() ? players : lobby.track_name + " · " + players;
             draw_row(ui, int(i), kListY + float(i) * kListH, int(i) == internet_sel_,
-                     lobby.name.empty() ? "Join public lobby" : "Join " + lobby.name, detail, true, false, 400, 620, 0, {},
+                     (lobby.watchable ? "Watch " : "Join ") + (lobby.name.empty() ? std::string("public lobby") : lobby.name), detail, true, false, 400, 620, 0, {},
                      colors::kDim, 20, {&kBlue});
         }
         const int refresh = int(lobbies.size());
@@ -1912,6 +2076,7 @@ private:
         cfg.set("online", "max_power", std::to_string(limits_.max_power));
         cfg.set("online", "lobby_name", lobby_name_);
         cfg.set("online", "lobby_private", lobby_private_ ? "1" : "0");
+        cfg.set("online", "spectators", spectators_ ? "1" : "0");
         cfg.set("online", "garage_cars", limits_.garage_cars ? "1" : "0");
         cfg.set("online", "any_car", limits_.any_car ? "1" : "0");
         cfg.set("online", "no_nitrous", limits_.no_nitrous ? "1" : "0");
@@ -2095,14 +2260,14 @@ private:
         face_close_lists();
         RaceStart start;
         start.course = online.course;
-        const net::RaceCar& mine = online.cars[size_t(online.ours)];
+        const net::RaceCar& mine = online.cars[size_t(std::max(0, online.ours))];
         start.car = mine.label, start.paint = int(mine.paint), start.cars = int(online.cars.size()), start.laps = online.rules.laps;
         start.online = std::make_shared<const net::OnlineRace>(std::move(online));
         start.options = rt_.game().options;
         start.playlist = playlist_ = playlist_from(rt_.game().bgm_playlist);
-        start.keep_replay = [this](std::shared_ptr<const race::ReplayFile> replay, bool watch) {
+        if (!start.online->watch) start.keep_replay = [this](std::shared_ptr<const race::ReplayFile> replay, bool watch) {
             if (!replay) return;
-            last_replay_ = std::move(replay), replay_saved_ = false, new_replay_ = true, watch_asked_ = watch;
+            last_replay_ = std::move(replay), replay_saved_ = false, new_replay_ = true, replay_asked_ = watch;
         };
         if (audio::AppSound* sound = app_.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
         try {
@@ -2118,7 +2283,7 @@ private:
     // ---- The last race's replay, shown over the lobby, which goes on under it: a race that loads for us closes it.
 
     void watch_replay() {
-        if (!last_replay_ || watching_) return;
+        if (!last_replay_ || replay_open_) return;
         face_close_lists();
         RaceStart start;
         start.course = last_replay_->course, start.laps = last_replay_->laps, start.cars = int(last_replay_->cars.size());
@@ -2131,7 +2296,7 @@ private:
         if (audio::AppSound* sound = app_.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
         try {
             app_.push(make_race_screen(app_, start));
-            watching_ = true, close_replay_ = false;
+            replay_open_ = true, close_replay_ = false;
             below_status_ = status_, below_chat_ = net::lobby().chat_version(), below_ready_ = others_ready();
         } catch (const std::exception& e) {
             LOG_WARN("Online: the replay: %s", e.what());
@@ -2255,7 +2420,7 @@ private:
     enum class FaceList { None, Local, Rules, CarSettings };
     enum FaceHome { kHCreate, kHInternet, kHCode, kHLocal, kHAddress, kHName, kHServer, kHLeave };
     enum FaceCommand { kCCourse, kCLaps, kCRules, kCCar, kCColor, kCCarSettings };
-    enum FaceRule { kFName, kFListed, kFGhost, kFWear, kFBoost, kFLimit, kFCpu, kFLineup, kFCarRules, kFTires };
+    enum FaceRule { kFName, kFListed, kFWatch, kFGhost, kFWear, kFBoost, kFLimit, kFCpu, kFLineup, kFCarRules, kFTires };
     enum FaceCarRow { kFCTires, kFCGearbox, kFCAsm, kFCTcs };
     static constexpr int kFaceCpu = 1000;
     static constexpr int kGhostMs[] = {0, 80, 100, 150, 200, 300}; // (the engine's steps)
@@ -2429,6 +2594,10 @@ private:
             t["ask_line1"] = other ? "Another relay server, not yours: " + discord_->server : leaves ? "You leave the session you're in now." : "";
             t["ask_line2"] = other && leaves ? "You leave the session you're in now." : "";
             t["ask_yes"] = "Join", t["ask_no"] = leaves ? "Stay" : "Cancel";
+        } else if (watch_) {
+            t["ask_title"] = "Spectate", t["ask"] = watch_name_.empty() ? rv::format_code(watch_->code()) : watch_name_;
+            t["ask_line1"] = watch_text(), t["ask_line2"] = "";
+            t["ask_yes"] = "Wait", t["ask_no"] = "Cancel";
         } else if (face_ask_) {
             t["ask_title"] = face_ask_->title, t["ask"] = face_ask_->text, t["ask_line1"] = face_ask_->line1, t["ask_line2"] = face_ask_->line2;
             t["ask_yes"] = face_ask_->yes, t["ask_no"] = face_ask_->no;
@@ -2502,10 +2671,10 @@ private:
         face_lobbies_ = internet_lobbies();
         menu::LobbyRows rows;
         for (const net::DirectoryLobby& l : face_lobbies_) {
-            const std::string players = std::to_string(l.players.size()) + "/" + std::to_string(l.player_limit) + (l.racing ? " racing" : " waiting");
+            const std::string players = std::to_string(l.players.size()) + "/" + std::to_string(l.player_limit) + (l.watchable ? " racing, can be watched" : l.racing ? " racing" : " waiting");
             std::string who;
             for (const std::string& p : l.players) who += (who.empty() ? "" : ", ") + p;
-            rows.push_back(face_row(l.name.empty() ? "Public lobby" : l.name, (l.track_name.empty() ? "" : l.track_name + "   ") + players, "Join.   " + who));
+            rows.push_back(face_row(l.name.empty() ? "Public lobby" : l.name, (l.track_name.empty() ? "" : l.track_name + "   ") + players, (l.watchable ? "Watch the race.   " : "Join.   ") + who));
         }
         if (face_lobbies_.empty()) {
             rows.push_back(face_row(error.empty() ? "No public lobbies found yet" : "Could not reach the public lobby directory"));
@@ -2638,6 +2807,8 @@ private:
         rows.push_back(face_row("Lobby name", shown_lobby_name(), note("Rename your lobby.")));
         rows.back().enabled = host;
         rows.push_back(face_choice("Lobby list", {"Public", "Private"}, host ? int(lobby_private_) : -1, note("Private: hidden from the lobby lists, joined with the code only."), host));
+        if (!host) rows.back().value = "Set by the host";
+        rows.push_back(face_choice("Spectators", {"Not allowed", "Allowed"}, host ? int(spectators_) : -1, note("Others may watch your races. Only your connection sends a little more."), host));
         if (!host) rows.back().value = "Set by the host";
         std::vector<std::string> ghosts;
         int ghost = -1;
@@ -2934,6 +3105,8 @@ private:
                 const DiscordPrompt p = *std::exchange(discord_, std::nullopt);
                 if (arg == 1) join_through(p.server, p.code);
                 else status(net::lobby().session().active() ? "Stayed in this session" : "Did not join", false);
+            } else if (watch_) {
+                if (arg != 1) stop_watching();
             } else if (face_ask_) {
                 const Question q = *std::exchange(face_ask_, std::nullopt);
                 if (arg == 1) q.act();
@@ -3062,6 +3235,7 @@ private:
         switch (i) {
         case kFName: return ask_lobby_name();
         case kFListed: return row_action(kLobby, 1, false);
+        case kFWatch: return row_action(kSpectators, 1, false);
         case kFGhost: {
             int now = 0;
             for (int k = 0; k < int(std::size(kGhostMs)); ++k)
@@ -3146,7 +3320,7 @@ private:
     int garage_at_ = kDiscCar;
     std::shared_ptr<audio::RacePlaylist> playlist_; // the last race's music
     std::shared_ptr<const race::ReplayFile> last_replay_; // the last race's, until the next one's
-    bool replay_saved_ = false, new_replay_ = false, watch_asked_ = false, watching_ = false, close_replay_ = false;
+    bool replay_saved_ = false, new_replay_ = false, replay_asked_ = false, replay_open_ = false, close_replay_ = false;
     std::string below_status_; // (what a replay over the lobby was told last)
     u64 below_chat_ = 0;
     bool below_ready_ = false;
@@ -3170,6 +3344,13 @@ private:
     std::string chat_input_;
     std::string lobby_name_, name_backup_; // the host's lobby name ("": the host's own name)
     bool lobby_private_ = false;          // kept out of the lobby list: joined with the code only
+    bool spectators_ = true;              // the host lets others watch its races (net/spectate.h)
+    // The race being watched, or waited for.
+    std::shared_ptr<net::Spectator> watch_;
+    std::string watch_name_, watch_note_;
+    std::map<std::string, std::unique_ptr<net::ServerPackage>> watch_packages_; // the mod cars this disc lacks, on their way
+    std::set<std::string> watch_asked_;
+    u16 watched_round_ = 0;
     bool name_typing_ = false, name_typing_started_ = false;
     gt3r::TextKeyboard name_keys_;
     gt3r::TextKeyboard::Result name_typed_ = gt3r::TextKeyboard::Result::None;
