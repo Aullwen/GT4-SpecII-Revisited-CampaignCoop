@@ -154,6 +154,7 @@ module RspecProject::RspecRoot
         setLabel(Menu::Version, lobby.text("version"));
         setLabel(Menu::Disc, lobby.text("disc"));
         Menu::Exit.visible = lobby.number("exit") > 0;
+        Menu::Back.visible = lobby.number("back") > 0;
         for (var g = 0; g < GROUPS; g++)
         {
             var name = tileList(g);
@@ -188,6 +189,8 @@ module RspecProject::RspecRoot
                         at = tileOf(g, i);
             if (menu_at == "Exit" && Menu::Exit.visible)
                 at = Menu::Exit;
+            if (menu_at == "Back" && Menu::Back.visible)
+                at = Menu::Back;
             RspecRoot.setFocus(at);
         }
         seen = nil;
@@ -206,6 +209,11 @@ module RspecProject::RspecRoot
             setTip(main::lobby.text("exit_tip"));
             return;
         }
+        if (menu_at == "Back")
+        {
+            setTip(main::lobby.text("back_tip"));
+            return;
+        }
         for (var g = 0; g < GROUPS; g++)
             for (var i = 0; i < main::lobby.count(tileList(g)); i++)
                 if (tileOf(g, i).name == menu_at)
@@ -219,6 +227,12 @@ module RspecProject::RspecRoot
         {
             main::sound.play("cancel");
             act("", 0, "exit", 0);
+            return;
+        }
+        if (name == "Back")
+        {
+            main::sound.play("cancel");
+            act("", 0, "return", 0);
             return;
         }
         for (var g = 0; g < GROUPS; g++)

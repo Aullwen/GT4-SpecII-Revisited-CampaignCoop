@@ -60,7 +60,7 @@ LobbyRow slider(std::string label, int part) {
 LobbyView tiles() {
     LobbyView v;
     v.text["page"] = "menu", v.text["place"] = "menu", v.text["title"] = "R-Spec Menu", v.text["exit_tip"] = "Quit.";
-    v.number["exit"] = 1;
+    v.number["exit"] = 1, v.number["back"] = 1, v.text["back_tip"] = "Go back.";
     v.list("tiles0", {row(1, "Play", "", "The game."), row(1, "Quick race", "", "One race.")});
     v.list("tiles1", {row(1, "Saved games", "", "Your games.")});
     v.list("tiles2", {row(1, "Settings", "", "The settings."), row(1, "Mods", "", "100% of them.")});
@@ -149,6 +149,43 @@ TEST(rspec_page_menu) {
     p.show(tiles());
     CHECK_EQ(p.focus(), was);
     CHECK(p.clean());
+}
+
+// The two signs at the right: back to the game, out of it; the first alone when there is somewhere to go back to.
+TEST(rspec_page_signs) {
+    Pages p(tiles());
+    CHECK(p.at({"Menu", "Back"}).visible() && p.at({"Menu", "Exit"}).visible());
+    for (int i = 0; i < 6; ++i) p.key(menu::Key::Right);
+    for (int i = 0; i < 6; ++i) p.key(menu::Key::Down);
+    CHECK_EQ(p.focus(), std::string("Back"));
+    CHECK_EQ(p.tip(), std::string("Go back."));
+    p.key(menu::Key::Accept);
+    CHECK_EQ(p.last(), std::string("/0/return/0"));
+    p.key(menu::Key::Up);
+    CHECK_EQ(p.focus(), std::string("Exit"));
+    CHECK_EQ(p.tip(), std::string("Quit."));
+    p.key(menu::Key::Accept);
+    CHECK_EQ(p.last(), std::string("/0/exit/0"));
+    LobbyView v = tiles();
+    v.number["back"] = 0;
+    p.show(v);
+    CHECK(!p.at({"Menu", "Back"}).visible() && p.at({"Menu", "Exit"}).visible());
+    CHECK(p.clean());
+}
+
+// The red sign from a green one: its plate red, its man gone, a white cross in the middle, the rest and the alpha kept.
+TEST(rspec_page_exit_picture) {
+    gt3r::Tex1::Image sign;
+    sign.width = 58, sign.height = 40, sign.rgba.assign(58 * 40, 0x20000000u);
+    for (int y = 9; y <= 30; ++y)
+        for (int x = 9; x <= 48; ++x) sign.rgba[size_t(y * 58 + x)] = x > 20 && x < 37 && y > 11 && y < 28 ? 0xffc8e6c8u : 0xff00a500u;
+    const gt3r::Tex1::Image red = rspec::exit_picture(sign);
+    const auto at = [&red](int x, int y) { return red.rgba[size_t(y * 58 + x)]; };
+    CHECK_EQ(at(11, 20), 0xff0000a5u);
+    CHECK_EQ(at(29, 20), 0xffebebebu);
+    CHECK_EQ(at(29, 12), 0xff0000a5u); // (above the cross's middle: the man's place)
+    CHECK_EQ(at(2, 2), 0x20000000u);
+    CHECK_EQ(rspec::exit_picture({}).rgba.size(), size_t(0));
 }
 
 TEST(rspec_page_rows) {
