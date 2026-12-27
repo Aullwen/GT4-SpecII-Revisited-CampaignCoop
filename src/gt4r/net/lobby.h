@@ -197,6 +197,7 @@ public:
     // The race the host loaded, once: every machine's car by its record. The race owns the session from here; end_race
     // after it.
     std::optional<OnlineRace> take_race();
+    bool race_waiting() const { return race_.has_value(); } // (one is loaded and not taken yet)
     // The race is over: the host takes everyone back (Session::lobby), a new round.
     void end_race();
     bool racing() const { return racing_; }

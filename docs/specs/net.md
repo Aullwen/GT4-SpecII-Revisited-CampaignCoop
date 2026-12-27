@@ -309,6 +309,13 @@ moment during the race is eased in (the race at most 5 % fast or slow).
 `GT4R_NET_DEBUG=1` logs where every car is by the race's clock, twice a second: the logs of two
 machines compare.
 
+### The replay
+
+Each machine keeps the race as it showed it, sends nothing for it and waits for nothing
+(`race/shown_race.*`, docs/formats/race_flow.md "Saved replays"). It is given to the lobby as the race is left. Watched from
+there it is a screen over the lobby, which goes on under it (`RaceStart::below`): when a race loads for us the lobby leaves
+it waiting (`Lobby::race_waiting`), closes the replay, and takes the race on its next frame.
+
 ### Tests
 
 `tests/net_machines.h` (machines in one process, states with delay, jitter and loss):

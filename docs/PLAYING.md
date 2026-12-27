@@ -670,6 +670,12 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
 5. The race goes on for nobody's pause: Start opens the game's dialog box over it, to race on or leave. The names stand over the cars, the map has the
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
 6. After the results everyone is back in the lobby for another race.
+7. The race's replay is kept on your machine until the next race: Triangle on the results leaves the race and watches it, and
+   in the lobby your own row (Cross) has *Watch the last race's replay* and *Save the last race's replay*. It shows the race
+   as you saw it, with everybody's cars, colors and names, and then the results, where Square saves it. The lobby goes on
+   while you watch: its news shows over the replay, and a race you are ready for closes the replay and takes you there.
+   Saved ones are in the game's own replay list and play without a connection. A mod car you no longer have is shown as
+   the car it was made from.
 
 A link such as `gt4r://join/ABCD-2345` (opened from a browser, a chat or a web page) joins that session as *Join with a
 code* does, starting the game when it is not running; `?server=relay.example.org:7650` after it joins through that relay
@@ -692,6 +698,7 @@ max_power = 0            ; PS; 0: no limit
 garage_cars = 1          ; 1 | 0: cars as sold alone
 any_car = 1              ; 1 | 0: each player's favorites alone
 allowed_tires = 8191     ; the tire kinds allowed, bit k for kind k (8191: all thirteen)
+record_replays = on      ; on | off: online races kept for their replays
 car = ...                ; your car, its paint, tire (its tire kind; -1 the car's own), gearbox (at | mt), asm, tcs
 ```
 

@@ -78,7 +78,9 @@
 #include "gt4r/save/codec.h"
 #include "gt4r/save/host_files.h"
 #include "gt4r/sim/record_image.h"
+#include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/race/replay_file.h"
+#include "gt4r/race/shown_race.h"
 #include "gt4r/formats/replay/demonstration_prologue.h"
 #include "gt4r/race/license_prologue.h"
 #include "gt4r/race/license_rules.h"
@@ -151,7 +153,6 @@ using RVec = render::Vec3;
 constexpr int kTvView = -1; // the course's replay cameras, after the car's three views
 // The states a replay keeps about the step it shows (its race run again from the record a step ahead of it), or all of a film's
 // frames: indexed by step from the run's first, the steps before the window answered by its first.
-constexpr size_t kStatesKept = 60 * 60 * 10; // the steps of an unrecorded race's states kept for its replay
 template <class T>
 struct StepWindow {
     std::deque<T> kept;
@@ -231,6 +232,7 @@ struct Setup {
     std::vector<u32> paints; // every car's paint (a saved replay's); empty: the player's `paint`, the others by number
     std::string replay_file; // `replay_file=<path>`: a saved replay played, or a recorded race of the disc's (replay/<name>/<name>)
     std::shared_ptr<const WorldRecord> world_record; // a saved replay's race (app/world_record.h): the world built from it
+    std::shared_ptr<const race::ShownRace> shown_race; // an online race's replay: its cars' states as they were shown (race/shown_race.h)
     std::shared_ptr<const sim::ai::DemoRun> demo_run; // that recorded race
     std::string entries_file; // `entries=<path>`: the entries' equipment records and grid places from a file (a captured race's)
     int demo_skip = 0;       // its steps run unseen first (`skip`)
@@ -1073,7 +1075,7 @@ public:
         fs.start = setup_.skip > 0 ? race::StartType::None : setup_.start;
         fs.start_seconds = setup_.start_seconds;
         fs.laps = setup_.laps;
-        fs.limit_ms = setup_.online || setup_.conductor != race::Conductor::Other ? 0 : race::row_time_limit_ms(setup_.event_row);
+        fs.limit_ms = setup_.online || setup_.shown_race || setup_.conductor != race::Conductor::Other ? 0 : race::row_time_limit_ms(setup_.event_row);
         if (setup_.limit_seconds > 0) fs.limit_ms = s64(setup_.limit_seconds) * 1000;
         fs.player = 0;
         fs.lap_length = world_->lap_length();
@@ -1343,6 +1345,7 @@ public:
     // kept so (RaceWorld::recordable).
     std::shared_ptr<const WorldRecord> run_record() const {
         if (record_) return record_;
+        if (setup_.online || setup_.shown_race) return nullptr; // (race/shown_race.h keeps an online race)
         if (ran_steps_ > 0 && world_->recordable() && !world_->playing()) return std::make_shared<const WorldRecord>(world_->record());
         return nullptr;
     }
@@ -1353,9 +1356,10 @@ public:
     // `start`: how its race started (race/replay_start.h), so its replay is the one shown after the race: the opening shots over
     // the start's whole hold, the start's jingle, count and signal, the finish's jingle.
     void play_saved(const race::ReplayStart& start) {
-        record_ = setup_.world_record;
-        if (!record_) return;
-        ran_steps_ = record_->steps;
+        if (setup_.shown_race) shown_race_ = setup_.shown_race, shown_steps_kept_ = shown_race_->steps;
+        else record_ = setup_.world_record;
+        if (!record_ && !shown_race_) return;
+        ran_steps_ = shown_race_ ? shown_race_->steps : record_->steps;
         ran_ = true;
         hand_over_step_ = start.hand_over_step;
         if (audio::RaceSound* sound = world_->sound()) {
@@ -1891,6 +1895,7 @@ public:
             // (A free run's hand-over again at the run's step of it: the replay's START, its sound and the free run's plate.)
             if (hand_over_step_ >= 0 && replay_at_ + 1 == size_t(hand_over_step_)) replay_flow_.signal_start();
             const race::RaceFlow::Events replay_ev = replay_flow_.step(history_[replay_at_]);
+            take_shown_events();
             step_replay_lines(replay_ev);
             step_behind();
             start_camera_.step();
@@ -2141,14 +2146,7 @@ public:
                 if (world_->entered_pits(i) || (i > 0 && net_ && net_->take_pitted(i))) post_notice(car_short_name(i) + " Pitting in...");
         ++ran_steps_;
         note_shown_step();
-        // A race that is not recorded (another player's cars from his machine) keeps its states for its replay, its first
-        // ten minutes.
-        if (!world_->recordable() && history_.size() < kStatesKept) {
-            history_.push_back(std::vector<race::CarState>(world_->cars().begin(), world_->cars().end()));
-            std::vector<u8> stages(world_->car_count());
-            for (size_t i = 0; i < stages.size(); ++i) stages[i] = u8(world_->pit_stage(i));
-            pit_history_.push_back(std::move(stages));
-        }
+        if (recorder_) record_shown_step();
         if (!page_demo_) hear(world_->cars(), true);
     }
 
@@ -2158,6 +2156,78 @@ public:
         world_->note_service(net_ != nullptr);
         if (net_) net_->set_tire_change(world_->prediction_tire_change()); // (the others' pit stops on their predictions)
         if (net_ && world_->session()) net_->attach(*world_->session());
+    }
+    // An online race kept as it is shown here, for its replay (race/shown_race.h).
+    void record_online() { recorder_ = std::make_unique<race::ShownRaceRecorder>(world_->car_count()); }
+    bool recording_online() const { return recorder_ != nullptr; }
+    void record_shown_step() {
+        shown_extra_.resize(world_->car_count());
+        const net::NetField* f = net_ ? net_->field() : nullptr;
+        for (size_t i = 0; i < shown_extra_.size(); ++i) shown_extra_[i] = {u8(world_->pit_stage(i)), u8(f && i > 0 && i < f->size() && f->ghost(i) ? 128 : 255)};
+        log_shown("live", recorder_->steps(), world_->cars(), flow_);
+        recorder_->push(world_->cars(), shown_extra_);
+    }
+    // GT4R_NET_DEBUG=1: twice a second where an online race shows every car, as it runs and in its replay (the lines compare).
+    void log_shown(const char* what, size_t step, std::span<const race::CarState> cars, const race::RaceFlow& flow) const {
+        static const bool debug = SDL_getenv("GT4R_NET_DEBUG") != nullptr;
+        if (!debug || seeking_ || step % 30 != 0) return;
+        for (size_t i = 0; i < cars.size(); ++i)
+            LOG_INFO("Shown %s: step %zu car %zu at %.3f %.3f %.3f, %.2f km/h, gear %d, %.0f rpm, lap %d, place %d, last %lld ms", what, step, i, double(cars[i].position.x),
+                     double(cars[i].position.y), double(cars[i].position.z), double(cars[i].speed) * 3.6, cars[i].gear, double(cars[i].engine_rpm), flow.car(i).laps_done, int(flow.place(i)),
+                     (long long)flow.car(i).last_lap_ms);
+    }
+    void note_shown_finish(size_t car, s64 units, s64 best_ms) {
+        recorder_->event({race::ShownEvent::Kind::Finish, 0, u8(car), units, best_ms});
+        last_finish_step_ = recorder_->steps();
+    }
+    // The cars that left since the last step, our connection lost.
+    void note_shown_leaving() {
+        shown_left_.resize(world_->car_count() + 1, 0);
+        for (size_t i = 0; i < world_->car_count(); ++i)
+            if (!shown_left_[i] && net_->car_gone(i)) shown_left_[i] = 1, recorder_->event({race::ShownEvent::Kind::Left, 0, u8(i)});
+        if (!shown_left_.back() && net_->lost()) shown_left_.back() = 1, recorder_->event({race::ShownEvent::Kind::Lost});
+    }
+    // The race's replay, as we leave it; the recording ends. None: not recorded, or left before it had begun.
+    std::shared_ptr<race::ReplayFile> take_online_replay() {
+        if (!recorder_) return nullptr;
+        const std::unique_ptr<race::ShownRaceRecorder> recorder = std::move(recorder_);
+        const std::shared_ptr<race::ShownRace> shown = recorder->finish();
+        if (!shown || int(shown->steps) < flow_.hold_total() + steps_a_second() * 3) return nullptr;
+        // (it ends a few seconds after the last car's finish, not after the wait on the results)
+        bool racing = false;
+        const std::vector<net::NetRace::Standing> cars = net_ ? net_->standings() : std::vector<net::NetRace::Standing>{};
+        for (size_t i = 0; i < flow_.car_count(); ++i) racing = racing || (!flow_.car(i).finished && !(i < cars.size() && cars[i].retired));
+        if (!racing && last_finish_step_ > 0) shown->keep_steps(last_finish_step_ + u32(steps_a_second() * 5));
+        const std::vector<race::RaceFlow::ResultRow> rows = flow_.results();
+        for (size_t k = 0; k < rows.size(); ++k) {
+            if (rows[k].car >= shown->racers.size()) continue;
+            race::ShownRacer& r = shown->racers[rows[k].car];
+            r.place = u8(k + 1), r.finished = rows[k].finished, r.laps_behind = rows[k].laps_behind;
+            r.total_ms = rows[k].total_ms, r.best_ms = rows[k].best_lap_ms;
+        }
+        for (size_t i = 0; i < shown->racers.size(); ++i) {
+            race::ShownRacer& r = shown->racers[i];
+            r.player = i < player_names_.size() ? player_names_[i] : std::string(), r.car = car_name(i);
+            r.retired = i < cars.size() && cars[i].retired;
+            if (db_)
+                if (const db::ModCarDef* def = db_->mod_cars().def(world_->car_label(i))) r.stand_in = def->donor;
+            for (std::string* t : {&r.player, &r.car, &r.stand_in})
+                if (t->size() > 200) t->resize(200);
+        }
+        auto f = std::make_shared<race::ReplayFile>();
+        f->course = setup_.course, f->laps = setup_.laps, f->game = race::ReplayFile::kGt4;
+        f->title = "Online race", f->mode = "ARCADE_SINGLE_RACE";
+        if (flow_.player_finished()) f->time_ms = u32(std::max<s64>(0, flow_.run_ms(0)));
+        for (const WorldEntry& e : world_->setup().entries)
+            f->cars.push_back({e.label, u32(race::own_paint(e.label, int(e.paint))), race::livery_id(e.label, int(e.paint))});
+        WorldRecord w = world_->record();
+        w.log.clear(), w.steps = 0;
+        set_paints(w, [&f](size_t i, u32 paint) { return i < f->cars.size() ? f->cars[i].paint : paint; });
+        f->other.emplace_back(race::ReplayFile::kWorldRecord, w.encode());
+        f->shown = shown->encode();
+        LOG_INFO("Drive: the online race's replay: %zu cars, %u steps (%.1f s), %zu bytes%s", f->cars.size(), shown->steps, double(shown->steps) / steps_a_second(),
+                 f->shown.size(), shown->cut_short ? ", cut short" : "");
+        return f;
     }
     s64 net_clock() const { return net::NetRace::race_clock(flow_.hold_left(), flow_.clock()); }
     void step_online(const race::RaceFlow::Events& ev) {
@@ -2178,7 +2248,12 @@ public:
             if (i == 0) net_->finished(flow_.car(0).finish_units, flow_.car(0).best_lap_ms >= 0 ? flow_.car(0).best_lap_ms * 3 : -1);
             else net_->observed_finish(i, flow_.car(i).seen_units);
         }
-        for (const net::NetRace::Finish& f : net_->take_finishes()) flow_.claim_finish(f.car, f.units, f.best >= 0 ? f.best / 3 : -1);
+        if (recorder_ && !ev.finished.empty()) last_finish_step_ = recorder_->steps();
+        for (const net::NetRace::Finish& f : net_->take_finishes()) {
+            flow_.claim_finish(f.car, f.units, f.best >= 0 ? f.best / 3 : -1);
+            if (recorder_) note_shown_finish(f.car, f.units, f.best >= 0 ? f.best / 3 : -1);
+        }
+        if (recorder_) note_shown_leaving();
     }
 
     // The gear's flash (0x3A6D60): lit as a new gear is taken with the clutch locked, off in 0.15 s.
@@ -2732,6 +2807,7 @@ public:
     // The replay's states up to the step after the one shown, run from the record (the world a step ahead), those before the
     // step shown let go.
     void extend_replay() {
+        if (shown_race_) return extend_shown();
         while (rerun_ && rerun_more_ && history_.size() < replay_at_ + 2) {
             if (!world_->play_step()) {
                 rerun_more_ = false;
@@ -2743,6 +2819,53 @@ public:
             pit_history_.push_back(std::move(stages));
         }
         if (rerun_) history_.keep_from(replay_at_ > 0 ? replay_at_ - 1 : 0), pit_history_.keep_from(replay_at_ > 0 ? replay_at_ - 1 : 0);
+    }
+    // An online race's replay: its states read from the file's chunks, two steps kept.
+    void extend_shown() {
+        while (history_.size() < replay_at_ + 2 && history_.size() < shown_steps_kept_) {
+            const size_t at = history_.size(), chunk = at / race::ShownRace::kChunkSteps;
+            if (chunk != shown_chunk_at_ || shown_chunk_.empty()) try {
+                    shown_chunk_ = shown_race_->chunk(chunk), shown_chunk_at_ = chunk;
+                } catch (const std::exception& e) {
+                    LOG_WARN("Drive: the online replay is damaged at step %zu: %s", at, e.what());
+                    shown_steps_kept_ = u32(at), shown_damaged_ = true, shown_chunk_.clear();
+                    break;
+                }
+            const race::ShownStep& s = shown_chunk_[at % race::ShownRace::kChunkSteps];
+            std::vector<u8> stages, alphas;
+            for (const race::ShownExtra& x : s.extra) stages.push_back(x.pit), alphas.push_back(x.alpha);
+            history_.push_back(s.cars), pit_history_.push_back(std::move(stages)), alpha_history_.push_back(std::move(alphas));
+        }
+        const size_t from = replay_at_ > 0 ? replay_at_ - 1 : 0;
+        history_.keep_from(from), pit_history_.keep_from(from), alpha_history_.keep_from(from);
+    }
+    // What the step shown brings beside its states: the finishes as their owners timed them, the cars that leave, the ghosts.
+    void take_shown_events() {
+        if (!shown_race_) return;
+        for (; shown_event_ < shown_race_->events.size() && shown_race_->events[shown_event_].step <= replay_at_; ++shown_event_) {
+            const race::ShownEvent& e = shown_race_->events[shown_event_];
+            if (e.kind == race::ShownEvent::Kind::Finish) replay_flow_.claim_finish(e.car, e.units, e.best_ms);
+            else if (seeking_) continue;
+            else if (e.kind == race::ShownEvent::Kind::Left) post_notice(car_short_name(e.car) + " left the race");
+            else post_notice("The connection was lost");
+        }
+        log_shown("replay", replay_at_, history_[replay_at_], replay_flow_);
+        show_ghost_cars();
+        if (const std::vector<race::CarState>& now = history_[replay_at_]; focus() < now.size() && car_gone(now[focus()])) select_replay_car(now, 1);
+    }
+    void show_ghost_cars() {
+        if (!shown_race_ || alpha_history_.empty()) return;
+        const std::vector<u8>& a = alpha_history_[replay_at_];
+        for (size_t i = 1; i < a.size() && i < world_->car_count(); ++i) world_->set_car_alpha(i, a[i] >= 255 ? 1.0f : 0.5f);
+    }
+    bool shown_damaged() const { return shown_damaged_; }
+    // A car that has left the race is kept far under the course.
+    static bool car_gone(const race::CarState& c) { return c.position.y < -1000; }
+    // The car a shot of car `i` shows: another where it has left.
+    static size_t car_there(std::span<const race::CarState> cars, size_t i) {
+        for (size_t k = 0; k < cars.size(); ++k)
+            if (const size_t c = (i + k) % cars.size(); !car_gone(cars[c])) return c;
+        return i;
     }
     // `check=1`: the record played through unseen first, every step's cars' places against the run's, with a log line.
     void check_replay(const WorldRecord& r) {
@@ -2786,7 +2909,7 @@ public:
     void start_replay(bool page = false) {
         if (replaying_ && !page_replay_) return;
         // The run's race built again from its record and run a step ahead of the step shown (extend_replay).
-        record_ = run_record();
+        record_ = shown_race_ ? nullptr : run_record();
         if (record_ && setup_.check_replay) check_replay(*record_);
         if (!rerun_from_start()) return;
         replaying_ = true, replay_done_ = false, page_replay_ = page, replay_sounded_ = false;
@@ -2814,6 +2937,11 @@ public:
                 return false;
             }
         } else {
+            if (shown_race_) {
+                history_.clear(), pit_history_.clear(), alpha_history_.clear();
+                replay_at_ = 0, shown_event_ = 0, shown_past_.clear();
+                extend_replay();
+            }
             // (a race not recorded: its states)
             if (history_.empty()) return false;
             rerun_ = false;
@@ -2837,7 +2965,9 @@ public:
         event_steps_ = split_steps_ = lead_gap_steps_ = gap_line_steps_ = -1, license_line_ms_ = -1, machine_line_.clear();
         event_gap_ms_ = 0, event_gap_car_ = -1, event_to_best_ = split_to_best_ = false;
         replay_flow_.begin(flow_setup(history_[0]), history_[0]);
-        step_replay_lines(replay_flow_.step(history_[0]));
+        const race::RaceFlow::Events first = replay_flow_.step(history_[0]);
+        take_shown_events();
+        step_replay_lines(first);
         begin_behind();
         camera_.reset(history_[0][0]);
         replay_camera_.reset();
@@ -2850,11 +2980,12 @@ public:
 
     // ---- Replay scrubbing (the engine's race/replay_scrub.h): a seek runs the replay's own steps, unheard, on from the step
     // shown, or from its first step when it goes back (the race run again from its record: every step as the replay plays it).
-    bool scrub_possible() const { return replaying_ && !page_replay_ && !replay_done_ && (rerun_ ? record_ != nullptr : history_.size() > 1); }
+    bool scrub_possible() const { return replaying_ && !page_replay_ && !replay_done_ && (rerun_ ? record_ != nullptr : shown_race_ || history_.size() > 1); }
     u32 replay_step() const { return u32(replay_at_); }
     // The replay's last step (the index of its last picture).
     u32 replay_last_step() const {
         if (rerun_) return record_ && record_->steps > 0 ? record_->steps - 1 : 0;
+        if (shown_race_) return shown_steps_kept_ > 0 ? shown_steps_kept_ - 1 : 0;
         return history_.empty() ? 0 : u32(history_.size() - 1);
     }
     // The replay again from its first step, as it began (the views chosen kept, nothing heard).
@@ -2890,7 +3021,7 @@ public:
         keyframes_disabled_ = off;
         if (off) forget_keyframes();
     }
-    bool keeps_keyframes() const { return replaying_ && rerun_ && !page_replay_ && !behind_ && !keyframes_disabled_; }
+    bool keeps_keyframes() const { return replaying_ && (rerun_ || shown_race_) && !page_replay_ && !behind_ && !keyframes_disabled_; }
     void capture_keyframe();
     bool restore_keyframe(const ReplayKeyframe& k);
     void forget_keyframes() { keyframes_.reset(kKeyframeStride, kKeyframeEntries, kKeyframeBytes); }
@@ -3199,6 +3330,7 @@ public:
         const bool beat = dive_clock_.step(markers_.next(music_time_), markers_.passed(music_before_, music_time_));
         race::ViewPose p;
         race::DiveDirector::World w = world_->dive_world(cars, replay_script_);
+        if (shown_race_) w.car = [cars, all = w.car](size_t i) { return all(car_there(cars, i)); };
         int cut = 0;
         if (pit_views()) w.pit_view = [this, &cut](size_t car) { return pit_view(car, cut); };
         if (replaying_)
@@ -3217,7 +3349,7 @@ public:
         if (dive_.is_cut()) {
             view_cut_ = true;
             // (✔ the original's Dive: no car name as its cuts go to another car.)
-            if (dive_.car() != replay_focus_) replay_focus_ = dive_.car(), camera_.reset(cars[replay_focus_]), camera_prev_ = camera_;
+            if (const size_t car = car_there(cars, dive_.car()); car != replay_focus_) replay_focus_ = car, camera_.reset(cars[replay_focus_]), camera_prev_ = camera_;
         }
         // Dive cuts straight to the pit's shots. A change of clip within the same stop is a cut too.
         if (dive_.pit_view() == PitView::Stop && cut != pit_cut_) view_cut_ = true;
@@ -3234,7 +3366,10 @@ public:
         size_t at = 0;
         for (size_t k = 0; k < order.size(); ++k)
             if (order[k] == focus()) at = k;
-        replay_focus_ = order[(at + order.size() + size_t(dir > 0 ? 1 : order.size() - 1)) % order.size()];
+        const size_t on = dir > 0 ? 1 : order.size() - 1;
+        size_t to = (at + on) % order.size();
+        while (to != at && car_gone(cars[order[to]])) to = (to + on) % order.size(); // (an online race's car that left: nothing to see)
+        replay_focus_ = order[to];
         event_steps_ = split_steps_ = lead_gap_steps_ = gap_line_steps_ = -1; // (the display set up for another car: its lines cleared, vf54, its name shown)
         // (✔ the original's replay: a car chosen before the music's caption is over, under the opening card, between it and the
         // caption or under the caption, has no name, then or after.)
@@ -3814,7 +3949,7 @@ public:
         // with it and ends there.
         if (const float b = demonstrating() || (replaying_ && !rerun_) || menu_scene_ ? 1.0f : world_->license_brightness(); b < 1)
             ui.fill(rect.x, rect.y, rect.w, rect.h, Color{0, 0, 0, u8(std::lround((1 - b) * 255))});
-        if (net_) label_cars(cars, pose, rect);
+        if (net_ || (shown_race_ && replaying_)) label_cars(cars, pose, rect);
         // The in-car view's rear-view mirror at the top (❓ its place, (190, 18) 259 x 63 of the
         // 640 x 480 picture, measured on the original's in-car view): not in replays, demonstrations, under the results pages, the opening
         // shots (a standing start's or a rolling start's TV cameras), B-spec or looking back.
@@ -3890,6 +4025,14 @@ public:
         }
     }
     const std::vector<OnlineRaceUi::Label>& labels() const { return labels_; }
+    // The players' names over an online replay's cars.
+    std::vector<OnlineRaceUi::Name> shown_names() const {
+        std::vector<OnlineRaceUi::Name> out;
+        const std::span<const race::CarState> cars = shown();
+        for (size_t i = 0; i < cars.size(); ++i)
+            out.push_back({car_short_name(i), i != focus() && !car_gone(cars[i]), i > 0 && replay_at_ >= alpha_history_.first && !alpha_history_.empty() && alpha_history_[replay_at_][i] < 255});
+        return out;
+    }
 
     // A license test's or mission's end by its rules (DynamicsConductorLicense::vf15 -> the judge 0x3F8D70,
     // docs/formats/race_flow.md "The license tests' rules"), each step from the start signal until the
@@ -4857,6 +5000,17 @@ private:
     // A replay's states and pit stages (RaceWorld::pit_stage) about the step it shows; a film's frames whole.
     StepWindow<std::vector<race::CarState>> history_;
     StepWindow<std::vector<u8>> pit_history_;
+    // An online race being kept for its replay, and an online race's replay.
+    std::unique_ptr<race::ShownRaceRecorder> recorder_;
+    std::vector<race::ShownExtra> shown_extra_;
+    std::vector<u8> shown_left_; // the cars known to have left; last: our connection
+    u32 last_finish_step_ = 0;
+    std::shared_ptr<const race::ShownRace> shown_race_;
+    std::vector<race::ShownStep> shown_chunk_;
+    size_t shown_chunk_at_ = 0, shown_event_ = 0; // (the chunk read; the next event)
+    u32 shown_steps_kept_ = 0;                    // the steps that can be read
+    bool shown_damaged_ = false;
+    StepWindow<std::vector<u8>> alpha_history_;
     size_t ran_steps_ = 0; // the run's steps (its record's)
     // The run's record (a saved replay's, or the last run's once its replay is asked for) and whether a replay is running its
     // race again from it (a film's frames are states only).
@@ -5012,7 +5166,7 @@ private:
 
 // A replay keyframe's part of the race's screen (Race::capture_keyframe).
 #define GT4R_REPLAY_STATE(X)                                                                                                          \
-    X(replay_at_) X(history_) X(pit_history_) X(rerun_more_) X(prev_cars_) X(replay_flow_) X(laps_seen_) X(lap_first_) X(lap_through_)  \
+    X(replay_at_) X(history_) X(pit_history_) X(alpha_history_) X(shown_event_) X(rerun_more_) X(prev_cars_) X(replay_flow_) X(laps_seen_) X(lap_first_) X(lap_through_)  \
     X(split_prev_) X(split_first_) X(split_through_) X(session_best_) X(event_steps_) X(event_lap_) X(split_steps_) X(lead_gap_steps_)  \
     X(gap_line_steps_) X(license_line_ms_) X(machine_line_) X(machine_speed_) X(event_gap_ms_) X(event_gap_car_) X(event_to_best_)     \
     X(split_index_) X(split_ms_) X(split_timed_) X(split_gap_ms_) X(split_gap_car_) X(split_to_best_) X(lead_gap_ms_) X(lead_gap_car_) \
@@ -5031,14 +5185,16 @@ void Race::capture_keyframe() {
     if (!keeps_keyframes()) return;
     ReplayKeyframe k;
     k.session = world_->session();
-    k.world = world_->save_state();
-    if (!k.world) return;
+    if (!shown_race_) { // (an online race's replay leaves the world as it was built)
+        k.world = world_->save_state();
+        if (!k.world) return;
+    }
     auto st = std::make_shared<ReplayState>();
     if (view_.style() == race::ReplayStyle::Dive && dive_loaded_) st->director = dive_;
 #define GT4R_REPLAY_SAVE(m) st->m = m;
     GT4R_REPLAY_STATE(GT4R_REPLAY_SAVE)
 #undef GT4R_REPLAY_SAVE
-    const size_t bytes = RaceWorld::saved_bytes(*k.world) + sizeof(ReplayState) + (replay_flow_.car_count() * sizeof(race::CarState) + sizeof(u8)) * (history_.kept.size() + 1);
+    const size_t bytes = (k.world ? RaceWorld::saved_bytes(*k.world) : 0) + sizeof(ReplayState) + (replay_flow_.car_count() * sizeof(race::CarState) + sizeof(u8)) * (history_.kept.size() + 1);
     k.screen = std::move(st);
     const u32 stride_before = keyframes_.stride();
     const u32 frame = replay_step();
@@ -5050,7 +5206,8 @@ void Race::capture_keyframe() {
 }
 
 bool Race::restore_keyframe(const ReplayKeyframe& k) {
-    if (!keeps_keyframes() || !k.world || !k.screen || k.session != world_->session() || !world_->load_state(*k.world)) return false;
+    if (!keeps_keyframes() || !k.screen || k.session != world_->session()) return false;
+    if (!shown_race_ && (!k.world || !world_->load_state(*k.world))) return false;
     const ReplayState& st = *k.screen;
 #define GT4R_REPLAY_LOAD(m) m = st.m;
     GT4R_REPLAY_STATE(GT4R_REPLAY_LOAD)
@@ -5059,7 +5216,7 @@ bool Race::restore_keyframe(const ReplayKeyframe& k) {
     const bool dive = view_.style() == race::ReplayStyle::Dive && dive_loaded_;
     if (dive && st.director) {
         dive_ = *st.director;
-        replay_focus_ = dive_.car();
+        replay_focus_ = car_there(shown(), dive_.car());
     } else if (dive || st.director) {
         if (dive) begin_dive();
         if (!start_camera_.active()) {
@@ -5070,6 +5227,7 @@ bool Race::restore_keyframe(const ReplayKeyframe& k) {
             view_cut_ = true;
         }
     }
+    show_ghost_cars();
     clear_dissolve(); // the frozen picture of a cut isn't part of the keyframe
     replay_done_ = false;
     shown_past_.clear(); // (the photo mode's past starts again from here)
@@ -5116,6 +5274,19 @@ void Race::back_to_section_start() {
 #undef GT4R_LIVE_STATE
 #undef GT4R_REPLAY_STATE
 
+// A new saved replay's file: its course and the time (another number where one was saved this second).
+std::string new_replay_path(App& app, const std::string& course) {
+    const std::string folder = app.save_dir() + "replays";
+    host::make_dirs(folder);
+    char stamp[32];
+    const std::time_t now = std::time(nullptr);
+    std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&now));
+    const std::string name = folder + "/" + course + "-" + stamp;
+    std::string path = name + ".gt4rrep";
+    for (int k = 2; host::exists(path); ++k) path = name + "-" + std::to_string(k) + ".gt4rrep";
+    return path;
+}
+
 class RaceScreen : public Screen {
 public:
     // (`env`: a race without the menus takes GT4R_RACE's set-up)
@@ -5138,6 +5309,7 @@ public:
             menus_ = chosen->menus, sequence_ = chosen->sequence, attract_ = chosen->attract;
             setup_.sequence = chosen->sequence;
             setup_.is_quick_race = chosen->quick_race;
+            keep_replay_ = chosen->keep_replay, below_ = chosen->below;
             if (chosen->online) {
                 const Setup env = setup_from_env(); // (a scripted run: `drive`, `view`, `skip`, `hud`, `pit`)
                 setup_.auto_drive = setup_.auto_drive || env.auto_drive, setup_.view = env.view, setup_.hud = env.hud, setup_.pit = env.pit;
@@ -5307,7 +5479,17 @@ public:
         // A saved replay: its course and cars, then its steps played.
         std::optional<race::ReplayFile> saved;
         if (!setup_.entries_file.empty()) load_entries(app, setup_);
-        if (benchmark_) {
+        if (chosen && chosen->replay) { // (an online race's, shown over its lobby)
+            try {
+                saved = *chosen->replay;
+                take_online_replay(app, *saved);
+                unsaved_replay_ = chosen->replay, replay_kept_ = chosen->replay_saved, on_replay_saved_ = chosen->on_replay_saved;
+                setup_.options = chosen->options, setup_.playlist = chosen->playlist;
+                if (!setup_.options.empty()) pictures_from_options(setup_.options);
+            } catch (const std::exception& e) {
+                replay_refused(e.what());
+            }
+        } else if (benchmark_) {
             if (setup_.replay_file.rfind("replay/", 0) == 0) {
                 benchmark_->fail("benchmark replay must be a host GT4RRPL2 file, not a disc replay path");
             } else {
@@ -5345,6 +5527,7 @@ public:
                 LOG_WARN("Drive: the recorded race: %s", e.what());
             }
         } else if (!setup_.replay_file.empty()) {
+            bool online_file = false;
             try {
                 std::optional<Bytes> read = host::read(setup_.replay_file);
                 if (!read) throw FormatError("cannot open " + setup_.replay_file);
@@ -5352,24 +5535,14 @@ public:
                 // (a replay of the original's, from its memory card: run again from its records)
                 if (!race::ReplayFile::is_replay(b)) saved_replay_ = card_replay_ = load_recorded_race(app, setup_, b);
                 else {
+                    online_file = std::memcmp(b.data(), "GT4RRPL3", 8) == 0;
                     saved = race::ReplayFile::decode(b);
-                    const Bytes* record = saved->world_record();
-                    if (!record) throw FormatError("the saved replay has no race record");
-                    setup_.world_record = std::make_shared<const WorldRecord>(record_in_liveries(*saved, *record));
-                    setup_.course = saved->course, setup_.laps = std::max(0, saved->laps);
-                    setup_.cars = int(saved->cars.size());
-                    setup_.opponents.clear(), setup_.paints.clear();
-                    for (size_t i = 0; i < saved->cars.size(); ++i) {
-                        if (i == 0) setup_.car = saved->cars[i].label;
-                        else setup_.opponents.push_back(saved->cars[i].label);
-                        setup_.paints.push_back(saved->cars[i].paint);
-                    }
-                    setup_.skip = 0, setup_.replay = 0;
-                    take_saved_race(app, *saved);
-                    saved_replay_ = true;
+                    if (online_file) take_online_replay(app, *saved);
+                    else take_run_replay(app, *saved);
                 }
             } catch (const std::exception& e) {
                 LOG_WARN("Drive: the saved replay: %s", e.what());
+                if (online_file) replay_refused(e.what());
             }
         }
         settings_ = menu::settings_from(setup_.options);
@@ -5405,6 +5578,7 @@ public:
         // before its first race keeps the same opponents.
         if (menus_ && sequence_ == "championship" && race_) menu::record_championship_field(*menus_, race_field());
         if (saved && race_) race_->play_saved(saved_start_);
+        if (setup_.shown_race && (!race_ || !race_->replaying())) replay_refused(error_.empty() ? "its states cannot be read" : error_);
         if (benchmark_) {
             if (!race_ || !race_->replaying() || !race_->world().playing() || !setup_.world_record) {
                 if (!benchmark_->complete()) benchmark_->fail("benchmark replay could not start playback");
@@ -5427,7 +5601,7 @@ public:
             if (!photo_) leave_to_menus(app);
         } else if (menus_ && sequence_ == "replay") {
             // A saved replay: no race menus; the menus again at its end (or at once without it).
-            if (!saved_replay_ || !race_) leave_to_menus(app);
+            if ((!saved_replay_ || !race_) && replay_error_.empty()) leave_to_menus(app);
         } else if (menus_ && sequence_ == "race_view") {
             if (!race_) leave_to_menus(app);
         } else if (menus_ && race_) {
@@ -5753,6 +5927,17 @@ public:
             race_->set_view_options(word("race_views", "original") == "all", word("in_car_shake", "on") != "off");
         }
         if (race_) race_->set_lap_named(settings_.display.config), race_->age_notice(dt);
+        if (below_) { // (the lobby goes on under its race's replay)
+            const RaceStart::Below b = below_();
+            if (b.close) return app.pop();
+            if (!b.note.empty() && race_) race_->post_notice(b.note);
+        }
+        if (!replay_error_.empty()) {
+            if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Start)) return menus_ ? leave_to_menus(app) : app.pop();
+            return;
+        }
+        if (race_ && !stand_in_note_.empty() && race_->replaying()) race_->post_notice(std::exchange(stand_in_note_, {}));
+        if (shown_results_) return update_shown_results(app, m, dt);
         gt4_photo_pause_ = gt3r::to_lower(app.config().get("replays", "gt4_photo_pause").value_or("on")) != "off";
         if (race_) race_->set_effect_settings(app.effect_settings()), race_->set_replay_style(settings_.replay_mode == "DIVE" ? race::ReplayStyle::Dive : settings_.replay_display ? race::ReplayStyle::Display : race::ReplayStyle::Plain), race_->set_replay_display(settings_.replay_display);
         if (benchmark_) {
@@ -5773,10 +5958,10 @@ public:
         if (online_) {
             online_->frame(dt);
             online_ui_.frame(*online_, dt);
-            if (online_->over()) return app.pop(); // (the host is back in its lobby)
+            if (online_->over()) return leave_online(app, false); // (the host is back in its lobby)
             if (online_left_) { // (the race left, its others still on: until the host goes back)
                 player_input_ = {}, run_steps(app, dt);
-                if (leave_online_asked(m)) app.pop();
+                if (const bool watch = watch_asked(m); watch || leave_online_asked(m)) leave_online(app, watch);
                 return;
             }
         }
@@ -5913,9 +6098,9 @@ public:
             } else {
                 leave = m.pressed(PadButton::Cross) && !online_;
             }
-            if (online_ && leave_online_asked(m)) {
+            if (const bool watch = online_ && watch_asked(m); watch || (online_ && leave_online_asked(m))) {
                 result_.reset();
-                return app.pop();
+                return leave_online(app, watch);
             }
             if (leave && is_license(sequence_) && license_retry_) {
                 // RETRY: the result given, the test again at once (end code 4).
@@ -6145,6 +6330,13 @@ public:
 
     void render(App& app, Ui& ui) override {
         free_photo_hint_ = {}, export_hint_ = {}; // (drawn again below where they are shown)
+        if (!replay_error_.empty()) {
+            ui.fill(0, 0, ui.width(), Ui::kHeight, Color{12, 14, 20});
+            ui.text_center(Ui::kHeight / 2 - 28, "This replay cannot be shown", colors::kAccent);
+            ui.text_center(Ui::kHeight / 2 - 8, Ui::elide(replay_error_, ui.width() - 40), colors::kText);
+            ui.text_center(Ui::kHeight / 2 + 20, Ui::expand_prompts("{Cross}: back"), colors::kDim);
+            return;
+        }
         if (!race_) {
             draw_lists(ui);
             return;
@@ -6208,7 +6400,8 @@ public:
             }
             race_->render(ui, {0, 0, ui.width(), float(Ui::kHeight)}, look_back_, !quick_);
             // (As the menus come up after a run, before they are drawn: the picture a saved replay shows.)
-            if (menus_ && replay_picture_.empty() && quick_ && race_->has_run() && !race_->replaying())
+            // (An online race's: once, as its results come up.)
+            if (((menus_ && quick_ && race_->has_run() && !race_->replaying()) || (replay_offered() && results_shown())) && replay_picture_.empty())
                 replay_picture_ = replay_picture(app.renderer());
         }
         if (quick_) {
@@ -6408,8 +6601,8 @@ public:
         }
         if (online_) {
             const bool host = gt3r::net::online().is_host();
-            if (online_left_) online_ui_.draw_left(ui, *online_, host);
-            else if (results_shown()) online_ui_.draw_results_hint(ui, *online_, host);
+            if (online_left_) online_ui_.draw_left(ui, *online_, host, replay_offered());
+            else if (results_shown()) online_ui_.draw_results_hint(ui, *online_, host, replay_offered());
             else if (setup_.hud) {
                 std::vector<int> places;
                 for (size_t i = 0; i < race_->world().car_count(); ++i) places.push_back(race_->flow().place(i));
@@ -6417,6 +6610,8 @@ public:
                 online_ui_.draw_waiting(ui, *online_);
             }
         }
+        if (shown_results_) draw_shown_results(ui);
+        else if (setup_.shown_race && race_->replaying() && !replay_paused_ && !photo_ && !free_photo_ && !export_ && settings_.replay_display) OnlineRaceUi::draw_names(ui, race_->labels(), race_->shown_names());
         if (paused_) {
             if (online_) {
                 pause_question_.render(ui);
@@ -7569,6 +7764,70 @@ private:
         return m.pressed(PadButton::Square);
     }
 
+    // The same, to see the race's replay: where Cross would leave.
+    bool watch_asked(const MenuInput& m) const { return replay_offered() && m.pressed(PadButton::Triangle) && (online_->lost() || !gt3r::net::online().is_host() || online_->all_done()); }
+    // `[online] record_replays` (on), GT4R_ONLINE_RECORD=0: online races kept for their replays.
+    static bool recording_wanted(App& app) {
+        if (const char* e = SDL_getenv("GT4R_ONLINE_RECORD"); e && *e) return *e != '0';
+        return gt3r::to_lower(app.config().get("online", "record_replays").value_or("on")) != "off";
+    }
+    bool replay_offered() const { return keep_replay_ && race_ && race_->recording_online(); }
+    // Out of an online race, its replay given to the lobby (whatever goes wrong with it, the race is left as always).
+    void leave_online(App& app, bool watch) {
+        if (keep_replay_ && race_) try {
+                std::shared_ptr<race::ReplayFile> r = race_->take_online_replay();
+                if (r) r->picture = replay_picture_;
+                std::exchange(keep_replay_, {})(std::move(r), watch);
+            } catch (const std::exception& e) {
+                LOG_WARN("Drive: the online race's replay is lost: %s", e.what());
+            }
+        app.pop();
+    }
+
+    // An online replay's end: the results as the player saw them, its saving.
+    bool open_shown_results() {
+        if (!setup_.shown_race || shown_results_done_ || !race_) return false;
+        shown_results_ = true, shown_results_time_ = 0, replay_exit_ = {}, replay_paused_ = false;
+        race_->pause_sound(true);
+        return true;
+    }
+    void update_shown_results(App& app, const MenuInput& m, double dt) {
+        shown_results_time_ += dt;
+        if (m.pressed(PadButton::Square) && unsaved_replay_ && !replay_kept_) {
+            replay_kept_ = !save_replay_file(app, *unsaved_replay_).empty(), save_failed_ = !replay_kept_;
+            if (replay_kept_ && on_replay_saved_) on_replay_saved_();
+        }
+        // (the Replay Theater's play list goes on by itself)
+        if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Start) || (menus_ && shown_results_time_ > 15)) {
+            shown_results_ = false, shown_results_done_ = true;
+            finish_view(app);
+        }
+    }
+    void draw_shown_results(Ui& ui) {
+        const std::vector<race::ShownRacer>& racers = setup_.shown_race->racers;
+        std::vector<size_t> order(racers.size());
+        for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return racers[a].place < racers[b].place; });
+        const float foot = 34, head = 30, row = std::min(16.0f, (float(Ui::kHeight) - 24 - head - foot) / float(std::max<size_t>(order.size(), 1)));
+        const float w = std::min(520.0f, ui.width() - 16), h = head + row * float(order.size()) + foot, x = (ui.width() - w) / 2, y = (Ui::kHeight - h) / 2;
+        ui.fill_round(x, y, w, h, 6, Color{12, 14, 20, 225});
+        ui.text_center(y + 9, "Results", colors::kAccent);
+        for (size_t k = 0; k < order.size(); ++k) {
+            const race::ShownRacer& r = racers[order[k]];
+            const float ry = y + head + row * float(k);
+            const Color c = order[k] == 0 ? colors::kAccent : colors::kText;
+            ui.text(x + 14, ry, std::to_string(k + 1), c);
+            ui.text(x + 38, ry, Ui::elide(r.player, w * 0.27f), c);
+            ui.text(x + 44 + w * 0.27f, ry, Ui::elide(r.car, w * 0.4f), order[k] == 0 ? c : colors::kDim);
+            ui.text_right(x + w - 14, ry, r.finished ? race::format_lap_time(r.total_ms) : r.retired ? std::string("Out") : std::string("Did not finish"), c);
+        }
+        std::string line = race_ && race_->shown_damaged() ? "The rest of this replay is damaged." : setup_.shown_race->cut_short ? "The recording stopped here: the race was too long." : "";
+        if (save_failed_) line = "The replay could not be saved.";
+        else if (unsaved_replay_ && replay_kept_) line = "Saved: find it in the Replay Theater.";
+        if (!line.empty()) ui.text_center(y + h - 30, line, colors::kDim);
+        ui.text_center(y + h - 16, Ui::expand_prompts(unsaved_replay_ && !replay_kept_ ? "{Cross}: back   {Square}: save the replay" : "{Cross}: back"), colors::kText);
+    }
+
     void update_pause(App& app, const MenuInput& m, double dt) {
         if (online_) { // (the race goes on under the window)
             if (m.pressed(PadButton::Start)) return close_pause("continue");
@@ -7689,7 +7948,7 @@ private:
             close_pause("continue");
             online_->retire();
             online_left_ = gt3r::net::online().is_host() && !online_->lost();
-            if (!online_left_) app.pop();
+            if (!online_left_) leave_online(app, false);
         };
         q.on_no = [this] { close_pause("continue"); };
         pause_question_.ask(std::move(q));
@@ -8656,12 +8915,7 @@ private:
         write_replay(app, race_->replay_file(sequence_, q ? q->race : std::string()), {});
     }
     bool write_replay(App& app, const race::ReplayFile& file, const std::string& over) {
-        const std::string folder = app.save_dir() + "replays";
-        host::make_dirs(folder);
-        char stamp[32];
-        const std::time_t now = std::time(nullptr);
-        std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&now));
-        const std::string path = over.empty() ? folder + "/" + setup_.course + "-" + stamp + ".gt4rrep" : over;
+        const std::string path = over.empty() ? new_replay_path(app, setup_.course) : over;
         const Bytes b = file.encode();
         if (host::write(path, b)) {
             last_saved_ = path;
@@ -8672,12 +8926,70 @@ private:
         return false;
     }
 
+    // A saved replay as the race to build: its course and cars (its race's record in `setup_.world_record`).
+    void take_replay_cars(App& app, const race::ReplayFile& f) {
+        setup_.course = f.course, setup_.laps = std::max(0, f.laps);
+        setup_.cars = int(f.cars.size());
+        setup_.opponents.clear(), setup_.paints.clear();
+        for (size_t i = 0; i < f.cars.size(); ++i) {
+            if (i == 0) setup_.car = f.cars[i].label;
+            else setup_.opponents.push_back(f.cars[i].label);
+            setup_.paints.push_back(f.cars[i].paint);
+        }
+        setup_.skip = 0, setup_.replay = 0;
+        take_saved_race(app, f);
+        saved_replay_ = true;
+    }
+    void take_run_replay(App& app, race::ReplayFile& f) {
+        const Bytes* record = f.world_record();
+        if (!record) throw FormatError("the saved replay has no race record");
+        setup_.world_record = std::make_shared<const WorldRecord>(record_in_liveries(f, *record));
+        take_replay_cars(app, f);
+    }
+    // An online race's replay (race/shown_race.h): the race built as it was here, its cars shown by their states. A car this disc
+    // and its mods do not have is shown as the disc car it was made from, else as a car of the disc.
+    void take_online_replay(App& app, race::ReplayFile& f) {
+        const Bytes* record = f.world_record();
+        if (!record) throw FormatError("the file has no race record");
+        auto shown = std::make_shared<const race::ShownRace>(race::ShownRace::decode(f.shown));
+        WorldRecord r = record_in_liveries(f, *record);
+        if (shown->cars != r.setup.entries.size() || shown->cars != f.cars.size()) throw FormatError("its cars and their states do not match");
+        if (!app.vfs()->exists("crs/" + f.course)) throw FormatError("its course, " + f.course + ", is not on this disc");
+        r.overrides.clear(), r.log.clear();
+        const auto here = [this](const std::string& label) { return std::any_of(cars_.begin(), cars_.end(), [&](const db::CarEntry& c) { return c.label == label; }); };
+        std::vector<std::string> missing;
+        for (size_t i = 0; i < r.setup.entries.size(); ++i) {
+            WorldEntry& e = r.setup.entries[i];
+            if (here(e.label)) continue;
+            const race::ShownRacer& d = shown->racers[i];
+            missing.push_back(d.car.empty() ? e.label : d.car);
+            WorldEntry as_sold;
+            as_sold.label = here(d.stand_in) ? d.stand_in : cars_.front().label;
+            as_sold.grid_place = e.grid_place, as_sold.automatic = e.automatic, as_sold.remote = e.remote;
+            LOG_WARN("Drive: the replay's car %s (%s) is not here: %s in its place", e.label.c_str(), missing.back().c_str(), as_sold.label.c_str());
+            e = std::move(as_sold);
+            f.cars[i] = {e.label, 0, {}};
+        }
+        if (missing.size() == 1) stand_in_note_ = missing[0] + " is not installed: another car stands in";
+        else if (!missing.empty()) stand_in_note_ = std::to_string(missing.size()) + " cars are not installed: others stand in";
+        setup_.world_record = std::make_shared<const WorldRecord>(std::move(r)), setup_.shown_race = shown;
+        take_replay_cars(app, f);
+    }
+    // An online replay that cannot be shown: a page says why (Cross goes back).
+    void replay_refused(const std::string& why) {
+        LOG_WARN("Drive: the online replay cannot be shown: %s", why.c_str());
+        replay_error_ = why;
+        setup_.shown_race.reset(), setup_.world_record.reset(), saved_replay_ = false;
+        race_.reset(), hud_.reset();
+    }
+
     // A saved replay's race as it was run: its sequence and event, its start, its event's rules (its time limit, a machine test's
     // goal, a license test's times).
     void take_saved_race(App& app, const race::ReplayFile& f) {
         const WorldRecord& r = *setup_.world_record;
         const WorldEntry me = !r.overrides.empty() && r.overrides[0] ? *r.overrides[0] : r.setup.entries.empty() ? WorldEntry{} : r.setup.entries[0];
-        saved_start_ = race::replay_start(r.log, r.setup.conductor, me.start_speed, me.start_kind, r.setup.rate.hz);
+        if (setup_.shown_race) saved_start_ = {}, saved_start_.type = race::StartType::Ten; // (an online race's: the ten seconds from the grid)
+        else saved_start_ = race::replay_start(r.log, r.setup.conductor, me.start_speed, me.start_kind, r.setup.rate.hz);
         setup_.sequence = f.sequence, setup_.race = f.race, setup_.event_row = r.setup.event_row;
         setup_.start = saved_start_.type, setup_.start_seconds = saved_start_.seconds, setup_.start_given = true, setup_.course_start = false;
         setup_.start_speed = me.start_speed, setup_.start_kind = me.start_kind;
@@ -9089,6 +9401,7 @@ private:
     }
 
     void finish_view(App& app) {
+        if (open_shown_results()) return;
         if (menus_ && sequence_ == "race_view") return leave_to_menus(app);
         if (race_->demonstrating()) {
             race_->end_demo();
@@ -9186,8 +9499,15 @@ private:
             if (setup_.online) {
                 online_ = std::make_unique<net::NetRace>(gt3r::net::online(), *setup_.online);
                 race_->attach_online(online_.get());
+                if (keep_replay_ && recording_wanted(app)) race_->record_online();
                 std::vector<std::string> names;
                 for (const net::NetRace::Standing& c : online_->standings()) names.push_back(c.player);
+                race_->set_player_names(std::move(names));
+            }
+            if (setup_.shown_race) {
+                std::vector<std::string> names;
+                for (size_t i = 0; i < setup_.shown_race->racers.size(); ++i)
+                    names.push_back(setup_.shown_race->racers[i].player.empty() ? race_->world().car_short_name(i) : setup_.shown_race->racers[i].player);
                 race_->set_player_names(std::move(names));
             }
             if (setup_.bspec) spectator_ = true;
@@ -9354,6 +9674,14 @@ private:
     bool section_told_ = false; // (`section=1`: the device test was told the scene is ready)
     OnlineRaceUi online_ui_;
     bool online_left_ = false; // an online race left before its end
+    // An online race's replay (RaceStart): given to the lobby as the race is left; one shown, over the lobby or from the saved ones.
+    std::function<void(std::shared_ptr<const race::ReplayFile>, bool)> keep_replay_;
+    std::function<RaceStart::Below()> below_;
+    std::function<void()> on_replay_saved_;
+    std::shared_ptr<const race::ReplayFile> unsaved_replay_; // (the lobby's: Square saves it)
+    bool replay_kept_ = false, save_failed_ = false, shown_results_ = false, shown_results_done_ = false;
+    double shown_results_time_ = 0;
+    std::string stand_in_note_, replay_error_;
     std::unique_ptr<net::NetRace> online_; // an online race between its machines (null: a race of this one)
     std::unique_ptr<RaceHud> hud_;
     std::unique_ptr<PrologueHud> prologue_hud_; // (Prologue's display, when the disc's is not Gran Turismo 4's)
@@ -9531,6 +9859,21 @@ private:
 };
 
 } // namespace
+
+std::string save_replay_file(App& app, const race::ReplayFile& file) {
+    try {
+        const std::string path = new_replay_path(app, file.course);
+        const Bytes b = file.encode();
+        if (host::write_safely(path, b)) {
+            LOG_INFO("Drive: the replay saved to %s (%zu bytes)", path.c_str(), b.size());
+            return path;
+        }
+        LOG_WARN("Drive: cannot write %s", path.c_str());
+    } catch (const std::exception& e) {
+        LOG_WARN("Drive: the replay cannot be saved: %s", e.what());
+    }
+    return {};
+}
 
 std::unique_ptr<Screen> make_race_screen(App& app) {
     if (const char* e = SDL_getenv("GT4R_RACE"); e && (std::string(",") + e).find(",players=2") != std::string::npos) return make_split_screen(app, nullptr);

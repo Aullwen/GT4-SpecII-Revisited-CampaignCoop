@@ -30,6 +30,7 @@
 #include "gt4r/net/relay_directory.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/net/presence_text.h"
+#include "gt4r/race/replay_file.h"
 #include "net/socket.h"
 
 #include <algorithm>
@@ -112,6 +113,7 @@ public:
     }
 
     void update(App& app, double dt) override {
+        if (std::exchange(watching_, false)) app.menu().suppress(), pointer_.clear(); // (back from the last race's replay)
         if (!available_) {
             if (app.menu().pressed(PadButton::Triangle) || app.menu().pressed(PadButton::Circle) || app.menu().pressed(PadButton::Cross))
                 app.pop();
@@ -184,7 +186,7 @@ private:
         enum : int { Courses = kFirstSidePage, CarRules, Tires, InternetLobbies, CpuCars, ViewCars, ViewTrack };
     };
     // Our rows of the lobby page.
-    enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs };
+    enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay };
     // The car rules' page.
     enum RulesRow { kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
     // The allowed tires' page: a row per kind, then these.
@@ -354,6 +356,10 @@ private:
             l.end();
             return;
         }
+        if (watching_ && l.race_waiting()) { // (a replay is over the lobby: closed first, the race taken once back)
+            close_replay_ = true;
+            return;
+        }
         if (std::optional<net::OnlineRace> online = l.take_race()) race(std::move(*online));
         if (l.take_left_out()) status("The race started without you (you were not ready): wait here for the next one", true);
     }
@@ -404,6 +410,9 @@ private:
         l.enter_sync();
         announce();
         publish_directory();
+        if (new_replay_ && !watch_asked_) status("The race's replay: choose your own name below to watch or save it", false);
+        new_replay_ = false;
+        if (std::exchange(watch_asked_, false)) watch_replay();
     }
 
     void open_course_page() override {
@@ -438,7 +447,7 @@ private:
         return u16(net::lobby().host() ? ghost_ms_ : net::lobby().host_member().rules.ghost_ping_ms);
     }
 
-    Layout lobby_layout() const override { return {{kCpuCars, kViewCars, kLobby}, {kWear, kBoost, kPlayerLimit, kCarRules, kAllowedTires}, {kCar, kColor, kTires, kGearbox, kAsm, kTcs}}; }
+    Layout lobby_layout() const override { return {{kCpuCars, kViewCars, kLobby}, {kWear, kBoost, kPlayerLimit, kCarRules, kAllowedTires}, last_replay_ ? std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay} : std::vector<int>{kCar, kColor, kTires, kGearbox, kAsm, kTcs}}; }
 
     gt3r::LobbyRow lobby_row(int id) override {
         net::Lobby& l = net::lobby();
@@ -530,6 +539,10 @@ private:
         case kGearbox: r = gt3r::lobby_row_of(kGearbox, "Transmission", choice_.automatic ? "Automatic" : "Manual", true, true); break;
         case kAsm: r = gt3r::lobby_row_of(kAsm, "Stability (ASM)", choice_.asm_on ? "On" : "Off", true, true); break;
         case kTcs: r = gt3r::lobby_row_of(kTcs, "Traction (TCS)", choice_.tcs_on ? "On" : "Off", true, true); break;
+        case kReplay:
+            r = gt3r::lobby_row_of(kReplay, "Last race's replay", replay_saved_ ? "Saved" : "", true, !replay_saved_,
+                                   replay_saved_ ? "{Cross}: watch it" : "{Cross}: watch it   {Left/Right}: save it");
+            break;
         default: break;
         }
         return r;
@@ -539,6 +552,10 @@ private:
         net::Lobby& l = net::lobby();
         const bool host = l.host();
         switch (id) {
+        case kReplay:
+            if (cross) return watch_replay();
+            if (h) save_replay();
+            return;
         case kWear:
             if (!host || (!h && !cross)) return;
             rules_.tire_wear = !rules_.tire_wear;
@@ -2083,6 +2100,10 @@ private:
         start.online = std::make_shared<const net::OnlineRace>(std::move(online));
         start.options = rt_.game().options;
         start.playlist = playlist_ = playlist_from(rt_.game().bgm_playlist);
+        start.keep_replay = [this](std::shared_ptr<const race::ReplayFile> replay, bool watch) {
+            if (!replay) return;
+            last_replay_ = std::move(replay), replay_saved_ = false, new_replay_ = true, watch_asked_ = watch;
+        };
         if (audio::AppSound* sound = app_.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
         try {
             app_.push(make_race_screen(app_, start));
@@ -2092,6 +2113,61 @@ private:
             back_from_race(); // (the lobby services its session again)
             status(std::string("The race could not be started: ") + e.what(), true);
         }
+    }
+
+    // ---- The last race's replay, shown over the lobby, which goes on under it: a race that loads for us closes it.
+
+    void watch_replay() {
+        if (!last_replay_ || watching_) return;
+        face_close_lists();
+        RaceStart start;
+        start.course = last_replay_->course, start.laps = last_replay_->laps, start.cars = int(last_replay_->cars.size());
+        if (!last_replay_->cars.empty()) start.car = last_replay_->cars[0].label;
+        start.options = rt_.game().options;
+        start.playlist = playlist_from(rt_.game().bgm_playlist);
+        start.replay = last_replay_, start.replay_saved = replay_saved_;
+        start.on_replay_saved = [this] { replay_saved_ = true; };
+        start.below = [this] { return below_replay(); };
+        if (audio::AppSound* sound = app_.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
+        try {
+            app_.push(make_race_screen(app_, start));
+            watching_ = true, close_replay_ = false;
+            below_status_ = status_, below_chat_ = net::lobby().chat_version(), below_ready_ = others_ready();
+        } catch (const std::exception& e) {
+            LOG_WARN("Online: the replay: %s", e.what());
+            status(std::string("The replay could not be shown: ") + e.what(), true);
+        }
+    }
+    void save_replay() {
+        if (!last_replay_ || replay_saved_) return;
+        replay_saved_ = !save_replay_file(app_, *last_replay_).empty();
+        status(replay_saved_ ? "Replay saved: find it in the Replay Theater" : "The replay could not be saved", !replay_saved_);
+    }
+    bool others_ready() const {
+        const rv::Session& s = net::lobby().session();
+        int others = 0;
+        for (const rv::Player& p : s.players()) {
+            if (int(p.id) == s.my_id()) continue;
+            if (p.id != 0 && !player_ready(p)) return false;
+            ++others;
+        }
+        return others > 0;
+    }
+    // A frame of the lobby under a replay: its session, listing and rules as on its own page, no input; its news for the replay.
+    RaceStart::Below below_replay() {
+        gt3r::MenuInput none;
+        lobby_update(none);
+        RaceStart::Below b;
+        b.close = close_replay_ || discord_.has_value();
+        const net::Lobby& l = net::lobby();
+        if (status_ != below_status_) below_status_ = b.note = status_;
+        if (l.chat_version() != below_chat_) {
+            below_chat_ = l.chat_version();
+            if (!l.chat_history().empty()) b.note = l.chat_history().back().sender + ": " + l.chat_history().back().text;
+        }
+        if (const bool ready = others_ready(); ready != below_ready_)
+            if (below_ready_ = ready; ready) b.note = "Everyone else is ready to race";
+        return b;
     }
 
     std::string power_text(int ps) const { return std::to_string(int(float(ps) * power_factor_ + 0.5f)) + " " + power_name_; }
@@ -2478,6 +2554,11 @@ private:
                     if (ghosts && link.rtt_ms > ghosts && !r.warn) r.note = "A ghost car in the race: its ping is above the host's limit.";
                 }
             if (host && p.id != 0) r.choices = {"View cars", "Remove " + p.name};
+            if (me && last_replay_) {
+                r.choices = {"View cars", "Watch the last race's replay"};
+                if (!replay_saved_) r.choices.push_back("Save the last race's replay");
+                r.note = "See everyone's car, or the last race's replay.";
+            }
             players.push_back(std::move(r));
             face_players_.push_back(p.id);
         }
@@ -2956,6 +3037,9 @@ private:
         if (choice == 0) {
             view_top_ = i / 6, face_from_cards_ = true;
             open_page(Page::ViewCars);
+        } else if (who == net::lobby().session().my_id()) {
+            if (choice == 1) watch_replay();
+            else save_replay();
         } else if (who >= kFaceCpu) open_cpu_car_picker(who - kFaceCpu);
         else if (const rv::Player* p = net::lobby().session().player(u8(who)); p && net::lobby().session().is_host() && who != 0) {
             face_ask_ = Question{"Remove a player", "Remove " + p->name + " from the lobby?", warnings_of(net::lobby().session(), p->id), "", "Remove", "Cancel", [this, id = p->id] {
@@ -3061,6 +3145,11 @@ private:
     mutable std::vector<int> choices_;
     int garage_at_ = kDiscCar;
     std::shared_ptr<audio::RacePlaylist> playlist_; // the last race's music
+    std::shared_ptr<const race::ReplayFile> last_replay_; // the last race's, until the next one's
+    bool replay_saved_ = false, new_replay_ = false, watch_asked_ = false, watching_ = false, close_replay_ = false;
+    std::string below_status_; // (what a replay over the lobby was told last)
+    u64 below_chat_ = 0;
+    bool below_ready_ = false;
     bool ready_ = false, starting_ = false, code_written_ = false;
     std::string directory_join_;
     float power_factor_ = 1;
