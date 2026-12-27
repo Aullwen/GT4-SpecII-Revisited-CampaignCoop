@@ -54,7 +54,7 @@ L1 / R1 change the tab, Triangle and Circle go back.
 | Questions and notices | dialog | native before this |
 | Setup without a disc | old | there is nothing to draw it from |
 | File browser | old | it opens before a disc is chosen |
-| Touch controls' layout, model viewer, menu viewer, asset browser | old | tools that draw over a scene |
+| Touch controls' layout, camera editor, a controller's on-screen keyboard, model viewer, menu viewer, asset browser | old | tools that draw over a scene |
 
 ## Checklist
 
@@ -68,8 +68,8 @@ on a Spec II v1.10 disc (Linux): `[x]` seen on both, `[ ]` not seen here, with t
   leaderboard's times (no server in the test)
 - [x] Controls: the rows, the live inputs, a button's capture opening
 - [x] Saved games, Save editor (a car added and saved), Car database, Quick race (into a race and back), Event creator
-- [x] Developer tools
-- [ ] Resume race, Car wheel texture choice, a controller's on-screen keyboard: not opened in the test
+- [x] Developer tools, Car wheel texture choice
+- [ ] Resume race, a controller's on-screen keyboard: not opened in the test
 - [x] The old pages with `GT4R_RSPEC_PAGES=0`; 4:3, 16:9 and 21:9 pictures
 
 ### R-Spec Menu
