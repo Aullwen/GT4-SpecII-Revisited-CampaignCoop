@@ -113,7 +113,7 @@ TEST(shown_race_round_trip) {
 // The race counted again from the kept states, with the finishes as their owners sent them: every lap, time and place the same.
 TEST(shown_race_counts_the_same) {
     constexpr size_t kCars = 4;
-    constexpr int kSteps = 60 * 90;
+    constexpr int kSteps = 60 * 110; // (from past the line: its first crossing starts lap 1, the third ends the race)
     race::FlowSetup fs;
     fs.start = race::StartType::None, fs.laps = 2, fs.lap_length = kLap;
     race::RaceFlow live(fs, cars_at(0, kCars));
