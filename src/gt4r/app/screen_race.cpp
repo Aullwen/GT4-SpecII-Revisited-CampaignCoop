@@ -3781,13 +3781,13 @@ public:
         }
         // A notice of the race's (RaceDisplay::vf19 0x3A2198 on the event display: hn_20R, 0x80C8C8C8, its seconds, fades of 0.15 s),
         // in a replay too.
-        if (notice_time_ >= 0 && notice_time_ < 3.15) {
+        if (notice_time_ >= 0 && notice_time_ < 3.15 && !shown_race_) { // (an online race's replay: plain_notice)
             h.event = notice_, h.event_gap.clear(), h.event_gap_opacity = 0, h.event_gap_car = -1, h.event_notice = true;
             h.event_opacity = std::min(1.0f, float(notice_time_) / 0.15f) * window(int(notice_time_ * float(steps_a_second())), 3.0f, 0.15f);
         }
     }
     // A line of the race's text shown for three seconds (RaceDisplay::vf19 through 0x38BC98); its time.
-    // The same line for a replay without the race display (an online race's), a little longer: its text and how strong it is.
+    // The same line in an online race's replay, with or without the race display, a little longer: its text and how strong it is.
     std::pair<std::string, float> plain_notice() const {
         const float t = float(notice_time_);
         return {notice_, t < 0 || t > 5 ? 0.0f : std::clamp(std::min(t, 5 - t) / 0.3f, 0.0f, 1.0f)};
@@ -6618,7 +6618,7 @@ public:
         if (shown_results_) draw_shown_results(ui);
         else if (setup_.shown_race && race_->replaying() && !photo_ && !free_photo_ && !export_) {
             if (settings_.replay_display && !replay_paused_) OnlineRaceUi::draw_names(ui, race_->labels(), race_->shown_names());
-            if (const auto [text, strength] = race_->plain_notice(); !settings_.replay_display && strength > 0) {
+            if (const auto [text, strength] = race_->plain_notice(); strength > 0) {
                 const float w = std::min(Ui::text_width(text) + 20, ui.width() - 24), x = (ui.width() - w) / 2;
                 ui.fill_round(x, 20, w, 18, 5, Color{12, 14, 20, u8(190 * strength)});
                 ui.text(x + 10, 24, Ui::elide(text, w - 20), Color{255, 255, 255, u8(255 * strength)});
