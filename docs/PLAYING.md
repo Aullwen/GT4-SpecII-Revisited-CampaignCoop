@@ -410,6 +410,11 @@ max_rpm = 8000               ; the rev limit; also idle_rpm, output_pct, sound_i
 drive = FR                   ; FF | FR | MR | RR | AWD; front_torque_pct for AWD
 gears = 3.2 2.1 1.5 1.15 0.92 0.78   ; up to 11
 final_drive = 4.1            ; and reverse
+[parts]                      ; the parts it comes with, and what the tune shop sells (MODDING.md "[parts]")
+stock = muf_racing
+shop = all
+[sounds]                     ; its own engine, exhaust, turbo, blow_off, gear_whine (MODDING.md "[sounds]")
+blow_off = sounds/bov.wav
 [tires]
 front = 225/40R18            ; rear = ..., or size = ... for both; width and aspect in fives
 grip_pct = 105               ; its tires as sold

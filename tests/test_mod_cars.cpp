@@ -7,6 +7,7 @@
 #include "gt4r/audio/car_sound.h"
 #include "gt4r/formats/db/car_export.h"
 #include "gt4r/formats/db/car_parts.h"
+#include "gt4r/formats/db/mod_car_parts.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/program_tables.h"
@@ -1221,6 +1222,38 @@ TEST(mod_car_wing_flag_and_shop_rows) {
         }
     }
     CHECK(gears > 1 && stock == 2);
+}
+
+// [parts]: what it comes with and the tune shop sells, in its rows and its equipment.
+TEST(mod_car_parts_on_the_disc) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("no Gran Turismo 4 disc");
+    db::SpecDb sdb = open_db(*disc, write_car("gt4r_test_parts_26.ini", "[car]\nlabel = gt4r_test_parts_26\nname = Parts `26\ndonor = nsx_r_02\n"
+                                                                        "[tires]\ngrip_pct = 110\n"
+                                                                        "[parts]\nstock = muf_racing, sus_racing, tir_r2, rig_on\nshop = muf_*, tir_r*, bkt_racing\n"
+                                                                        "[parts.prices]\nmuf_sports = 4321\n") +
+                                        write_car("gt4r_test_plain_26.ini", "[car]\nlabel = gt4r_test_plain_26\nname = Plain `26\ndonor = nsx_r_02\n"));
+    const auto car = db::car_parts(sdb, "gt4r_test_parts_26"), plain = db::car_parts(sdb, "gt4r_test_plain_26"), donor = db::car_parts(sdb, "nsx_r_02");
+    CHECK(car && plain && donor);
+    if (!car || !plain || !donor) return;
+    // A car without the section: the donor's list, as it was.
+    const auto a = sdb.car_file(plain->car_id), b = sdb.car_file(donor->car_id);
+    CHECK(a && b && a->size() == b->size() && !sdb.extra_parts(plain->car_id));
+    const std::vector<db::FitEntry> fits = db::read_fits(*sdb.car_file(car->car_id));
+    int sold = 0;
+    for (const db::FitEntry& e : fits) {
+        const int t = e.type(), c = e.category();
+        CHECK(c == 0 || e.rest[1] == db::FitEntry::kNotSold || t == 20 || t == 25 || t == 26 || (t == 1 && c == 1) || (t == 3 && c == 3));
+        CHECK(!db::part_row(sdb, db::PartId(e.code)).empty());
+        if (t == 20 && c == 1) CHECK(rd16(db::part_row(sdb, db::PartId(e.code)), 4) == 4321), ++sold;
+    }
+    CHECK(sold == 1);
+    sim::Equipment eq;
+    CHECK(sim::stock_equipment(sdb, "gt4r_test_parts_26", eq));
+    CHECK(eq.b(sim::Equipment::GripAdd) == 1 && eq.part(sim::Equipment::Muffler) != db::kNoPart);
+    CHECK(eq.part(sim::Equipment::Suspension) != plain->part(db::PartTable::Suspension));
+    const ByteSpan tire = db::part_row(sdb, eq.part(sim::Equipment::FrontTire));
+    CHECK(tire.size() > 0x3A && tire[0x3A] == 7);
 }
 
 // Each axle's own rim ([model] wheel_front, wheel_rear) and tire pictures (tire_front, tire_rear, tire_blur_front,

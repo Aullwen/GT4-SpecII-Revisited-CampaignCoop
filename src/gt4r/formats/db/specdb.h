@@ -205,6 +205,10 @@ public:
     // A mod car's alone, once the mods' cars are worked out (any table read); none for a disc car.
     std::optional<Bytes> mod_car_file(u64 code) const;
 
+    // What a mod car comes with past its parts as sold (mod_car_parts.h: nitrous, a supercharger, the stiffness work) and
+    // whether the tune shop does the stiffness work; null: nothing and it does, as for every disc car.
+    const ModCarExtraParts* extra_parts(u32 car_id);
+
     ~SpecDb();
     SpecDb(SpecDb&&) noexcept;
     SpecDb& operator=(SpecDb&&) noexcept;

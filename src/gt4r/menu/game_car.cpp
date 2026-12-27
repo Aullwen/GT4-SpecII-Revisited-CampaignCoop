@@ -205,10 +205,11 @@ void part_settings(Database& d, u8* eq, int type, ByteSpan row) {
 // count, then {u64 part code, u8 category, 7 bytes} each (0x449E10).
 void load_parts(Database& d, CarHandle& c) {
     if (c.parts_for == c.label) return;
-    c.parts.clear(), c.parts_for = c.label;
+    c.parts.clear(), c.parts_for = c.label, c.stiffness = true;
     if (!d.db || c.label.empty()) return;
     const u64 car = d.code(kCarTable, c.label);
     if (car == kNoCode) return;
+    if (const db::ModCarExtraParts* x = d.db->extra_parts(u32(car))) c.stiffness = x->stiffness_sold || x->stiffness;
     char name[40];
     std::snprintf(name, sizeof name, "CARS/%016llX", static_cast<unsigned long long>(car));
     std::optional<Bytes> file = d.db->mod_car_file(car); // (a mod car's: mod_cars.h)
@@ -217,12 +218,13 @@ void load_parts(Database& d, CarHandle& c) {
     const u64 n = r64(file->data());
     for (u64 i = 0; i < n && 8 + (i + 1) * 16 <= file->size(); ++i) {
         const u8* e = file->data() + 8 + i * 16;
+        if (e[9] == db::FitEntry::kNotSold) continue; // (a mod car's: for a course's surface alone)
         c.parts.emplace_back(r64(e), int(e[8]));
     }
 }
 
 u64 find_part(const CarHandle& c, int type, int category) {
-    if (type == 31) return kStiffness;
+    if (type == 31) return c.stiffness ? kStiffness : kNoCode;
     for (const auto& [code, cat] : c.parts)
         if (code != kNoCode && int(code >> 32) == type && cat == category) return code;
     return kNoCode;
