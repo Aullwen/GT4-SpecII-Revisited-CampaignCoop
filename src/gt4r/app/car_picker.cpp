@@ -5,7 +5,10 @@
 #include "gt4r/app/car_icon.h"
 #include "gt4r/app/car_preview3d.h"
 #include "gt4r/app/drag_scroll.h"
+#include "gt4r/app/lobby_car_picker.h"
 #include "gt4r/app/page.h"
+#include "gt4r/app/rspec_face.h"
+#include "gt4r/app/text_field.h"
 
 #include "app/text_keyboard.h"
 #include "app/ui_font.h"
@@ -1654,7 +1657,92 @@ private:
 
 std::string maker_country(const std::string& key) { return CarPickerScreen::country_of(key); }
 
-std::unique_ptr<Screen> make_car_picker(App&, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen) {
+namespace {
+
+// The car picker on the game's own page (app/rspec_face.h): the lobby's lists (lobby_car_picker.h), the car beside them.
+class NativeCarPicker : public Screen {
+public:
+    NativeCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen)
+        : cars_(cars), options_(options), chosen_(chosen), picker_(app, std::move(cars), std::move(options), std::move(chosen)) {}
+
+    bool follows_aspect() const override { return NativePage::on() && !field_.keyboard_open(); }
+    bool holds_dynamic_resolution() const override { return NativePage::on(); }
+    void on_event(App&, const SDL_Event& e) override { field_.event(e); }
+
+    void update(App& app, double dt) override {
+        if (!NativePage::ready(app)) { // (the app's own from here)
+            app.pop();
+            return app.push(std::make_unique<CarPickerScreen>(cars_, options_, chosen_));
+        }
+        if (picker_.take_search()) field_.open(app, "Find a car", "Find", picker_.query());
+        const bool typing = field_.active();
+        if (typing) {
+            const TextField::Result r = field_.update(app);
+            if (r == TextField::Result::Done) picker_.query() = std::string(gt3r::trim(field_.text)), picker_.searched();
+        }
+        if (serial_ != picker_.serial()) serial_ = picker_.serial(), rows_.selected = picker_.focus_row();
+        rows_.rows.clear();
+        rows_.rows.reserve(picker_.rows()->size());
+        for (size_t i = 0; i < picker_.rows()->size(); ++i) {
+            const menu::LobbyRow& r = (*picker_.rows())[i];
+            PageRow o;
+            const auto act = [this, i](const char* verb, int arg) { picker_.act(int(i), verb, arg); };
+            o.kind = !r.choices.empty() || r.arrows ? PageRow::Kind::Choice : PageRow::Kind::Action;
+            o.label = r.label, o.value = r.value, o.tag = r.detail, o.help = r.note, o.enabled = r.enabled, o.bad = r.warn, o.color = r.color;
+            if (r.arrows) o.change = [act](int d) { act("step", d); };
+            if (!r.choices.empty()) {
+                o.options = r.choices, o.option = size_t(std::max(r.choice, 0)), o.choose = [act](size_t to) { act("choose", int(to)); };
+            } else o.press = [act] { act("press", 0); }, o.press_hint = r.opens ? "open" : "choose";
+            if (r.note.find("Square") != std::string::npos) o.other = [act] { act("other", 0); }, o.other_hint = "favorite";
+            rows_.rows.push_back(std::move(o));
+        }
+        NativePage::Look l;
+        l.place = "cars/" + std::to_string(serial_), l.title = options_.title, l.side = picker_.subtitle(), l.window = picker_.title();
+        if (field_.active() && !field_.keyboard_open()) l.typing = "Find a car", l.typed = field_.text;
+        const LobbyCarPicker::Car& c = picker_.car();
+        if (!c.label.empty()) {
+            // (a page whose rows have controls keeps them clear)
+            const bool controls = std::any_of(rows_.rows.begin(), rows_.rows.end(), [](const PageRow& r) { return r.kind == PageRow::Kind::Choice; });
+            l.aside.shown = true, l.aside.over = controls, l.aside.name = c.name, l.aside.lines = c.facts, l.aside.bars = c.bars;
+            l.paint = [this, label = c.label, paint = c.paint](App& a, gt3r::Ui&, const std::string& place, const gt3r::UiRect& r) {
+                if (place != "aside" || preview_.draw(a, label, paint, {r.x, r.y, r.w, r.h})) return;
+                const float h = std::min(r.h, r.w * 0.6f) * 0.8f;
+                (void)icon_.draw_scaled(a, label, r.x + (r.w - h * 5 / 3) / 2, r.y + (r.h - h) / 2, h);
+            };
+        }
+        const int before = rows_.selected;
+        const NativePage::Did did = native_.update(app, dt, l, rows_, !typing);
+        if (picker_.serial() == serial_ && rows_.selected != before) picker_.act(rows_.selected, "focus", 0);
+        if (did.back) picker_.back();
+        if (picker_.done()) app.pop();
+    }
+
+    void render(App& app, gt3r::Ui& ui) override {
+        if (field_.keyboard_open()) {
+            page_header(app, ui, options_.title, "Find a car");
+            return field_.draw(ui);
+        }
+        native_.render(app, ui);
+    }
+
+private:
+    std::shared_ptr<CarCatalog> cars_;
+    CarPickerOptions options_;
+    std::function<void(const PickedCar&)> chosen_;
+    LobbyCarPicker picker_;
+    NativePage native_;
+    PageRows rows_;
+    TextField field_;
+    CarPreview3D preview_;
+    CarIcon icon_;
+    int serial_ = -1;
+};
+
+} // namespace
+
+std::unique_ptr<Screen> make_car_picker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen) {
+    // (the lobby's keeps its race going meanwhile: its own)
+    if (NativePage::on() && !options.keep_open) return std::make_unique<NativeCarPicker>(app, std::move(cars), std::move(options), std::move(chosen));
     return std::make_unique<CarPickerScreen>(std::move(cars), std::move(options), std::move(chosen));
 }
 

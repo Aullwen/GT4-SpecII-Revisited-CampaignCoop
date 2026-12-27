@@ -783,7 +783,7 @@ Project {
 					name string {"Rows"}
 					visible digit {0}
 					geometry rectangle {0 0 640 480}
-					children [4] {
+					children [5] {
 						TextFace {
 							name string {"Title"}
 							font string {"hb_24"}
@@ -806,6 +806,12 @@ Project {
 							shadow_color RGBA {0 0 0 152}
 							wide_x digit {0.6}
 							geometry rectangle {384 32 236 16}
+						}
+						RaceCourseMapFace {
+							name string {"car"}
+							visible digit {0}
+							wide_x digit {0.6}
+							geometry rectangle {560 0 60 34}
 						}
 						Composite {
 							name string {"Tabs"}
@@ -1270,7 +1276,7 @@ Project {
 							wide_x digit {-0.6}
 							wide_w digit {1.2}
 							geometry rectangle {22 76 596 354}
-							children [9] {
+							children [11] {
 								FrameImageFace {
 									name string {"shadow"}
 									color [1] {
@@ -1375,6 +1381,174 @@ Project {
 											}
 											wide_x digit {1.2}
 											geometry rectangle {589 1 6 298}
+										}
+									}
+								}
+								RaceCourseMapFace {
+									name string {"graph"}
+									visible digit {0}
+									wide_w digit {1.2}
+									geometry rectangle {0 110 596 210}
+								}
+								Composite {
+									name string {"Aside"}
+									visible digit {0}
+									wide_x digit {1.2}
+									geometry rectangle {352 20 232 300}
+									children [19] {
+										ColorFace {
+											name string {"bg"}
+											color [4] {
+												RGBA {58 58 64 255}
+												RGBA {58 58 64 255}
+												RGBA {30 30 34 255}
+												RGBA {30 30 34 255}
+											}
+										}
+										RaceCourseMapFace {
+											name string {"aside"}
+											geometry rectangle {4 4 224 140}
+										}
+										TextFace {
+											name string {"name"}
+											font string {"hm_16"}
+											align digit {4}
+											text_color RGBA {235 235 235 255}
+											scale_x digit {0.95}
+											scale_y digit {0.95}
+											geometry rectangle {6 146 220 20}
+										}
+										TextFace {
+											name string {"line0"}
+											font string {"hm_16"}
+											align digit {4}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											geometry rectangle {6 166 220 16}
+										}
+										TextFace {
+											name string {"line1"}
+											font string {"hm_16"}
+											align digit {4}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											geometry rectangle {6 181 220 16}
+										}
+										TextFace {
+											name string {"line2"}
+											font string {"hm_16"}
+											align digit {4}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											geometry rectangle {6 196 220 16}
+										}
+										TextFace {
+											name string {"line3"}
+											font string {"hm_16"}
+											align digit {4}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											geometry rectangle {6 211 220 16}
+										}
+										TextFace {
+											name string {"bar0"}
+											font string {"hm_16"}
+											align digit {3}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											text string {"Speed"}
+											geometry rectangle {8 229 84 16}
+										}
+										TextFace {
+											name string {"bar1"}
+											font string {"hm_16"}
+											align digit {3}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											text string {"Acceleration"}
+											geometry rectangle {8 246 84 16}
+										}
+										TextFace {
+											name string {"bar2"}
+											font string {"hm_16"}
+											align digit {3}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											text string {"Handling"}
+											geometry rectangle {8 263 84 16}
+										}
+										TextFace {
+											name string {"bar3"}
+											font string {"hm_16"}
+											align digit {3}
+											text_color RGBA {165 165 167 255}
+											scale_x digit {0.8}
+											scale_y digit {0.8}
+											text string {"Braking"}
+											geometry rectangle {8 280 84 16}
+										}
+										ColorFace {
+											name string {"base0"}
+											color [1] {
+												RGBA {20 20 22 255}
+											}
+											geometry rectangle {94 234 130 7}
+										}
+										ColorFace {
+											name string {"base1"}
+											color [1] {
+												RGBA {20 20 22 255}
+											}
+											geometry rectangle {94 251 130 7}
+										}
+										ColorFace {
+											name string {"base2"}
+											color [1] {
+												RGBA {20 20 22 255}
+											}
+											geometry rectangle {94 268 130 7}
+										}
+										ColorFace {
+											name string {"base3"}
+											color [1] {
+												RGBA {20 20 22 255}
+											}
+											geometry rectangle {94 285 130 7}
+										}
+										ColorFace {
+											name string {"part0"}
+											color [1] {
+												RGBA {184 132 46 255}
+											}
+											geometry rectangle {94 234 130 7}
+										}
+										ColorFace {
+											name string {"part1"}
+											color [1] {
+												RGBA {184 132 46 255}
+											}
+											geometry rectangle {94 251 130 7}
+										}
+										ColorFace {
+											name string {"part2"}
+											color [1] {
+												RGBA {184 132 46 255}
+											}
+											geometry rectangle {94 268 130 7}
+										}
+										ColorFace {
+											name string {"part3"}
+											color [1] {
+												RGBA {184 132 46 255}
+											}
+											geometry rectangle {94 285 130 7}
 										}
 									}
 								}
@@ -1845,7 +2019,7 @@ Project {
 							clip digit {1}
 							wide_w digit {1.2}
 							geometry rectangle {0 0 584 30}
-							children [18] {
+							children [19] {
 								ColorFace {
 									name string {"bg0"}
 									color [1] {
@@ -2012,6 +2186,13 @@ Project {
 									row_index digit {-1}
 									wide_x digit {1.2}
 									geometry rectangle {418 0 144 30}
+								}
+								RaceCourseMapFace {
+									name string {"swatch"}
+									row_index digit {-1}
+									visible digit {0}
+									wide_x digit {0.6}
+									geometry rectangle {270 7 26 16}
 								}
 								TextFace {
 									name string {"more"}

@@ -91,7 +91,7 @@ struct Pages {
         rt->boot();
         view.install(*rt);
         rt->start_project(rspec::kProject);
-        run(10);
+        run(60);
     }
     void run(int frames) {
         for (int i = 0; i < frames; ++i) rt->update();
@@ -244,4 +244,24 @@ TEST(rspec_page_script_is_compiled) {
     std::string hex;
     for (u8 b : gt3r::sha256(ByteSpan(reinterpret_cast<const u8*>(source->data()), source->size()))) hex += "0123456789abcdef"[b >> 4], hex += "0123456789abcdef"[b & 15];
     CHECK(hash->substr(0, 64) == hex); // (else: tools/build-menu-projects.sh)
+}
+
+// A car's window beside the rows: their values end before it; a color, a car's icon.
+TEST(rspec_page_aside) {
+    LobbyView v = page("cars", 1, {row(rspec::kAction, "Alfa Romeo Giulia Sprint", "106hp"), row(rspec::kAction, "Red")});
+    v.number["aside"] = 1, v.number["bars"] = 1, v.number["bar0"] = 50, v.number["bar1"] = 0;
+    v.text["aside_name"] = "Giulia", v.text["aside_line3"] = "FR", v.text["car"] = "a_car";
+    LobbyRows rows = *v.lists["rows"];
+    rows[1].color = 0x2010F0, rows[1].extra = "swatch";
+    v.list("rows", std::move(rows));
+    Pages p(std::move(v));
+    CHECK(p.clean());
+    CHECK(p.at({"Rows", "Pane", "Aside"}).visible() && p.at({"Rows", "car"}).visible());
+    CHECK_EQ(p.at({"Rows", "Pane", "Aside", "name"}).data.text("text"), std::string("Giulia"));
+    CHECK_EQ(p.at({"Rows", "Pane", "Aside", "line3"}).data.text("text"), std::string("FR"));
+    CHECK(p.at({"Rows", "Pane", "Aside", "part0"}).visible() && !p.at({"Rows", "Pane", "Aside", "part1"}).visible());
+    CHECK(p.cell(1, "swatch").visible() && !p.cell(0, "swatch").visible());
+    p.show(page("rows", 2, {row(rspec::kInfo, "Rev limit", "7000 rpm")}));
+    CHECK(p.clean());
+    CHECK(!p.at({"Rows", "Pane", "Aside"}).visible() && !p.at({"Rows", "car"}).visible());
 }

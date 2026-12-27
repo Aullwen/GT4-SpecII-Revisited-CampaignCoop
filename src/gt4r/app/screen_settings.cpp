@@ -11,6 +11,7 @@
 #include "platform/device_test_process.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/screen_saves.h"
+#include "gt4r/app/settings_help.h"
 #include "gt4r/app/settings_vr.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
@@ -304,6 +305,9 @@ private:
         page_title_.clear();
         pages(app);
         if (native() && page_ == kMods && mod_.empty() && app.vfs() && app.vfs()->mods().empty()) rows_.info("No mods are installed.", "");
+        if (native())
+            for (PageRow& r : rows_.rows)
+                if (r.help.empty() && (page_ != kMods || r.kind != PageRow::Kind::Info)) r.help = settings_help(r.label);
         if (select_label_.empty()) return;
         for (size_t i = 0; i < rows_.rows.size(); ++i) // (back from a sub-page: the row that opened it)
             if (rows_.rows[i].label == select_label_) rows_.selected = int(i), rows_.scroll.keep(int(i), int(rows_.rows.size()), 16);

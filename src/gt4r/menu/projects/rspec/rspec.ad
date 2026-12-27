@@ -86,6 +86,7 @@ module RspecProject::RspecRoot
     static tile_serials = [-1, -1, -1];
     static leaving = false;
     static watcher = nil;
+    static aside = false;     // a car's window over the rows' right side
     static side = 0;          // how far the page reaches past its 640 on each side, as it was laid out
     static menu_at = "T00";   // the menu's tile, for coming back to it
     static seen = nil;        // the focus the line of help was last written for
@@ -268,6 +269,28 @@ module RspecProject::RspecRoot
         row["track"].visible = slider && on;
         row["track"].row_index = i;
         row["more"].visible = kind == ROW_ACTION && on;
+        row["swatch"].visible = lobby.getExtra("rows", i) == "swatch";
+        row["swatch"].row_index = i;
+        if (aside && !choice && !slider && !head)
+        {
+            // (the car's window lies over the rows' right side)
+            var room = 340.0 + 1.2 * side;
+            var said_w = 0.0;
+            row["info"].text = value;
+            if (value != "")
+            {
+                var size = row["info"].getTextSize();
+                said_w = size[0] + 8.0;
+                if (said_w > 150.0)
+                    said_w = 150.0;
+            }
+            row["info"].x = room - said_w;
+            row["info"].w = said_w;
+            row["more"].visible = false;
+            row["swatch"].x = room - said_w - 32.0;
+            row["label"].w = room - said_w - (row["swatch"].visible ? 48.0 : 14.0);
+            setLabel(row["label"], lobby.getLabel("rows", i));
+        }
         if (choice)
         {
             row["value"].color = said;
@@ -382,6 +405,29 @@ module RspecProject::RspecRoot
         }
     }
 
+    // A car, or a picture, beside the rows.
+    function showAside()
+    {
+        var lobby = main::lobby;
+        var part = Rows::Pane::Aside;
+        part.visible = lobby.number("aside") > 0;
+        if (!part.visible)
+            return;
+        var bars = lobby.number("bars") > 0;
+        setLabel(part["name"], lobby.text("aside_name"));
+        for (var i = 0; i < 4; i++)
+            setLabel(part["line" + i.toString()], lobby.text("aside_line" + i.toString()));
+        for (var i = 0; i < 4; i++)
+        {
+            var n = i.toString();
+            var value = lobby.number("bar" + n);
+            part["bar" + n].visible = bars;
+            part["base" + n].visible = bars;
+            part["part" + n].visible = bars && value > 0;
+            part["part" + n].w = 130.0 * value / 100.0;
+        }
+    }
+
     function showRows(context, fresh)
     {
         var lobby = main::lobby;
@@ -393,6 +439,7 @@ module RspecProject::RspecRoot
         var moved = another || lobby.number("focus_serial") != focus_serial;
         var changed = another || lobby.listSerial("rows") != rows_serial;
         var at = moved && !turned || fresh ? lobby.number("focus") : list.focus_index;
+        aside = lobby.number("aside") == 1;
         page_serial = lobby.number("page_serial");
         focus_serial = lobby.number("focus_serial");
         rows_serial = lobby.listSerial("rows");
@@ -402,6 +449,10 @@ module RspecProject::RspecRoot
         setLabel(Rows::Pane::empty, lobby.text("empty"));
         setLabel(Rows::Pane::Back::label, lobby.text("back"));
         Rows::Pane::empty.visible = count == 0;
+        Rows::car.visible = lobby.word("car") != "";
+        Rows::Side.w = lobby.word("car") != "" ? 172 : 236;
+        Rows::Pane::graph.visible = lobby.number("graph") > 0;
+        showAside();
         if (another || lobby.listSerial("tabs") != tabs_serial)
         {
             tabs_serial = lobby.listSerial("tabs");
@@ -499,14 +550,15 @@ module RspecProject::RspecRoot
         if (index < 0 || index >= lobby.count("rows"))
             return;
         var kind = lobby.getState("rows", index);
-        if (kind == ROW_INFO && !lobby.opens("rows", index))
+        var opens = lobby.opens("rows", index);
+        if ((kind == ROW_INFO || kind == ROW_SLIDER) && !opens)
             return;
         if (!lobby.isEnabled("rows", index))
         {
             main::sound.play("cancel");
             return;
         }
-        if (kind == ROW_CHOICE && lobby.choiceCount("rows", index) > 1)
+        if (!opens && lobby.choiceCount("rows", index) > 1)
         {
             openDrop(context, index);
             return;
@@ -597,9 +649,11 @@ module RspecProject::RspecRoot
         setLabel(Typing::Box::title, lobby.text("typing"));
         setLabel(Typing::Box::text, lobby.text("typed"));
         Work.visible = lobby.word("work") != "";
+        setLabel(Work::Box::title, lobby.text("work_title"));
         setLabel(Work::Box::text, lobby.text("work"));
         setLabel(Work::Box::hint, lobby.text("work_hint"));
         Work::Box::part.w = 280.0 * lobby.number("work_part") / 1000.0;
+        Work::Box::base.visible = lobby.number("work_part") > 0;
         Work::Box::part.visible = lobby.number("work_part") > 0;
         ToolTip::Message.visible = lobby.word("message") != "";
         ToolTip::Message::bad.visible = lobby.number("message_bad") > 0;
@@ -663,6 +717,10 @@ module RspecProject::RspecRoot
         Drop.visible = false;
         Drop::Box::Scroll::List.repeat = 1;
         reflect(context, true);
+        if (page == "menu")
+            followMenu();
+        else
+            followRows();
 
         watcher = main::menu::MScriptWatcher(context, onTick);
         watcher.interval = 1;

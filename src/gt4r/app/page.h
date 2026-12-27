@@ -77,6 +77,7 @@ struct PageRow {
     std::vector<std::string> options;   // a choice's values by name, which it has, and one set at once (the game's pull-down list)
     size_t option = 0;
     std::function<void(size_t)> choose;
+    int color = -1;                     // a color shown beside the value, 0xBBGGRR (the game's page)
     std::string help;                   // a line about it (the game's line of help)
     bool selectable() const { return kind != Kind::Info && kind != Kind::Heading && enabled; }
 };

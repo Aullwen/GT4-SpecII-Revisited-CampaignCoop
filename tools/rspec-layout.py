@@ -225,6 +225,7 @@ def row():
         wide(image("base", (cx + cw - 162, 3, 160, 24), "image/common/slider/base.png"), 2 * more),
         wide(image("pinch", (cx + cw - 162, 1, 16, 27), "image/common/slider/pinch.png"), 2 * more),
         wide(picture("track", (cx + cw - 154, 0, 144, ROW_H), ["row_index digit {-1}"]), 2 * more),
+        wide(picture("swatch", (cx - 34, 7, 26, 16), ["row_index digit {-1}"], hidden=True), more),
         wide(text("more", (cx + cw - 2, 0, 12, ROW_H), ">", "hm_16", 4), 2 * more),
     ], clip=True), 0, WIDER)
 
@@ -234,10 +235,12 @@ def hint(i):
         picture("hint%d" % i, (0, 0, 20, 32)), text("label", (22, 0, 68, 32), "", "hm_16", 3, scale=0.9)], hidden=True)
 
 
+ASIDE_W = 232 # a car beside the rows
 PANE_H = 20 + ROWS * ROW_H + 34
 rows = page("Rows", [
     title("Title", (30, 8, 580, 40), 1.0),
     wide(text("Side", (384, 32, 236, 16), "", "hm_16", 5, WHITE, 0.8, shadow=(1, (0, 0, 0, 152))), WIDER / 2),
+    wide(picture("car", (560, 0, 60, 34), hidden=True), WIDER / 2),
     wide(box("Tabs", (22, 50, PANE_W, 22), [tab(i) for i in range(10)]), -WIDER / 2, WIDER),
     wide(box("Pane", (22, 76, PANE_W, PANE_H), [
         wide(plate("shadow", (2.25, 2.43, PANE_W, PANE_H), (0, 0, 0, 127)), 0, WIDER),
@@ -246,6 +249,15 @@ rows = page("Rows", [
         wide(color("under", (0, 20, PANE_W, ROWS * ROW_H), (150, 150, 156, 215)), 0, WIDER),
         wide(text("empty", (20, 40, PANE_W - 40, 28), "", "hc_20", 4, DIM, 0.9), 0, WIDER),
         scroll("Scroll", (0, 20, PANE_W, ROWS * ROW_H), PANE_W - ROW_W, more=WIDER),
+        wide(picture("graph", (0, 20 + 3 * ROW_H, PANE_W, (ROWS - 3) * ROW_H), hidden=True), 0, WIDER),
+        wide(box("Aside", (ROW_W - ASIDE_W, 20, ASIDE_W, ROWS * ROW_H), [
+            color("bg", None, (58, 58, 64), (58, 58, 64), (30, 30, 34), (30, 30, 34)),
+            picture("aside", (4, 4, ASIDE_W - 8, 140)),
+            text("name", (6, 146, ASIDE_W - 12, 20), "", "hm_16", 4, WHITE, 0.95)] + [
+            text("line%d" % i, (6, 166 + i * 15, ASIDE_W - 12, 16), "", "hm_16", 4, PALE, 0.8) for i in range(4)] + [
+            text("bar%d" % i, (8, 229 + i * 17, 84, 16), t, "hm_16", 3, PALE, 0.8) for i, t in enumerate(("Speed", "Acceleration", "Handling", "Braking"))] + [
+            color("base%d" % i, (94, 234 + i * 17, 130, 7), (20, 20, 22)) for i in range(4)] + [
+            color("part%d" % i, (94, 234 + i * 17, 130, 7), GOLD) for i in range(4)], hidden=True), WIDER),
         wide(plate("foot", (0, 20 + ROWS * ROW_H, PANE_W, 34), (171, 171, 178, 235), top=False), 0, WIDER),
         wide(box("Hints", (0, 21 + ROWS * ROW_H, PANE_W - 120, 32), [hint(i) for i in range(6)]), 0, WIDER),
         wide(pill("Back", (PANE_W - 112, 21 + ROWS * ROW_H, 106, 32), "Back"), WIDER),

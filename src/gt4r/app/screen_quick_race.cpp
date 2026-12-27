@@ -29,6 +29,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/car_picker.h"
 #include "gt4r/app/page.h"
+#include "gt4r/app/rspec_face.h"
 #include "gt4r/app/race_common.h"
 #include "gt4r/app/text_field.h"
 
@@ -190,8 +191,15 @@ public:
         script_from_env();
     }
 
-    void update(App& app, double) override {
-        if (name_field_.active()) return edit(app);
+    bool follows_aspect() const override { return NativePage::on() && !name_field_.keyboard_open(); }
+    bool holds_dynamic_resolution() const override { return NativePage::on(); }
+
+    void update(App& app, double dt) override {
+        NativePage::ready(app);
+        if (name_field_.active()) {
+            if (NativePage::on() && !name_field_.keyboard_open()) native_.update(app, dt, look(pages_.back()), pages_.back().rows, false);
+            return edit(app);
+        }
         if (!error_.empty() && app.menu().pressed(PadButton::Cross)) error_.clear();
         if (script_start_) {
             script_start_ = false;
@@ -211,13 +219,15 @@ public:
         if (p.kind == Page::Setup) build_ahead(app);
         if (p.kind == Page::Custom) app.course_ahead().want(app.vfs(), app.gpu(), custom_.course);
         build(p);
-        p.rows.update(app);
+        bool back = false;
+        if (NativePage::on()) back = native_.update(app, dt, look(p), p.rows).back;
+        else p.rows.update(app);
         if (go_) {
             const std::function<void()> go = std::exchange(go_, {});
             go();
             return;
         }
-        if (app.menu().pressed(PadButton::Triangle)) {
+        if (NativePage::on() ? back : app.menu().pressed(PadButton::Triangle)) {
             if (pages_.size() > 1) pages_.pop_back();
             else app.course_ahead().drop(), app.pop();
         }
@@ -234,6 +244,7 @@ public:
             page_header(app, ui, "QUICK RACE", "Save the custom race");
             return name_field_.draw(ui);
         }
+        if (NativePage::on()) return native_.render(app, ui);
         page_header(app, ui, "QUICK RACE", title(p));
         p.rows.render(ui, {20, 28, 410, 17 * 18 + 1});
         float y = 34;
@@ -273,6 +284,29 @@ private:
         size_t category = 0;
         PageRows rows;
     };
+    // On the game's own page (app/rspec_face.h): what the old page has beside its list is the line of help.
+    NativePage::Look look(const Page& p) {
+        NativePage::Look l;
+        l.place = "quick/" + std::to_string(int(p.kind)) + "/" + std::to_string(p.category);
+        l.title = "Quick Race", l.window = title(p), l.message = error_, l.bad = true;
+        const auto add = [&l](const std::string& t) { l.help += (l.help.empty() ? "" : "   ") + t; };
+        if (const QuickEvent* e = shown_event(p)) {
+            if (p.kind == Page::Setup) l.side = e->course_name;
+            else add(e->course_name);
+            if (e->kind == Kind::Event && e->laps > 0) add(std::to_string(e->laps) + (e->laps == 1 ? " lap" : " laps"));
+            if (e->kind == Kind::Event && e->grid > 1) add(alone_ ? std::string("You race alone.") : std::to_string(e->grid - 1) + " opponents");
+        }
+        if (p.kind == Page::Top) l.help = "Any event of the game with any car. Nothing is unlocked and nothing is saved to your game.";
+        if (p.kind == Page::Setup) add("The event's entry rules are not asked for. The results are not kept in your game.");
+        if (p.kind == Page::Custom) {
+            const int field = gt3r::net::kMaxRaceCars;
+            l.side = course_name(custom_.course);
+            add(field <= 1 ? std::string("This course races one car.") : "Up to " + std::to_string(field) + " cars on this course.");
+            add(custom_.opponents.empty() ? "You race alone." : "The opponents drive as in Arcade's single race: its difficulty chooses which cars race, not how well each drives.");
+        }
+        if (name_field_.active()) l.typing = "Name of this race", l.typed = name_field_.text;
+        return l;
+    }
 
     // ---- The events ----------------------------------------------------------------------------------------------------
     // Gran Turismo 4 Prologue: its arcade's courses and cars (the configuration script's main::prologue ArcadeCourseList and
@@ -987,6 +1021,7 @@ private:
     bool probe_arcade_ = false, script_custom_start_ = false, script_cars_ = false;
     // A name typed.
     TextField name_field_;
+    NativePage native_;
     std::string error_;
 };
 

@@ -158,13 +158,27 @@ void RspecFace::picture(const menu::LiveWidget& face, const SDL_FRect& at) {
         hints_.push_back({r, i});
         const auto it = page_.view().text.find("sign" + std::to_string(i));
         if (it != page_.view().text.end()) ui_->text(r.x, r.y + (r.h - 8) / 2, it->second, Color{20, 20, 22});
+    } else if (face.name == "swatch" && ui_) {
+        const int i = int(face.data.number("row_index"));
+        const auto it = page_.view().lists.find("rows");
+        if (it == page_.view().lists.end() || i < 0 || i >= int(it->second->size())) return;
+        const int c = (*it->second)[size_t(i)].color;
+        ui_->fill(r.x, r.y, r.w, r.h, Color{40, 40, 44});
+        ui_->fill(r.x + 1, r.y + 1, r.w - 2, r.h - 2, Color{u8(c), u8(c >> 8), u8(c >> 16)});
+    } else if (face.name == "car" && app_) {
+        const auto it = page_.view().text.find("car");
+        if (it == page_.view().text.end() || it->second.empty()) return;
+        const float h = std::min(r.h, r.w * 0.6f);
+        (void)icon_.draw_scaled(*app_, it->second, r.x + r.w - h * 5.0f / 3.0f, r.y, h);
+    } else if (paint_ && *paint_ && ui_ && app_) {
+        (*paint_)(*app_, *ui_, face.name, r);
     }
 }
 
-void RspecFace::render(App&, Ui& ui) {
+void RspecFace::render(App& app, Ui& ui) {
     ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
     if (!menus_ || !painter_) return;
-    tracks_.clear(), hints_.clear(), ui_ = &ui;
+    tracks_.clear(), hints_.clear(), ui_ = &ui, app_ = &app;
     painter_->draw(*menus_, (ui.width() - 640 * kPage) / 2, kPage);
     ui_ = nullptr;
     if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), float(Ui::kHeight), Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
@@ -199,7 +213,7 @@ std::vector<RspecFace::Act> NativePage::update(App& app, double dt, LobbyView vi
 void NativePage::render(App& app, Ui& ui) {
     // (a screen just opened, before its first update: the page that is there)
     const std::shared_ptr<RspecFace> face = face_ ? face_ : RspecFace::running();
-    if (face) face->render(app, ui);
+    if (face) face->render(app, ui, paint_);
     else ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
 }
 
@@ -213,11 +227,15 @@ LobbyRow native_row(const PageRow& r) {
     o.state = r.kind == Kind::Action ? rspec::kAction : r.kind == Kind::Choice ? rspec::kChoice : r.kind == Kind::Slider ? rspec::kSlider : r.kind == Kind::Heading ? rspec::kHeading : rspec::kInfo;
     o.arrows = bool(r.change), o.opens = bool(r.press), o.mark = bool(r.other);
     o.part = int(std::clamp(r.fraction, 0.0f, 1.0f) * 1000.0f + 0.5f);
-    o.choices = r.options, o.choice = r.options.empty() ? -1 : int(r.option);
+    if (r.color >= 0) o.color = r.color, o.extra = "swatch";
+    if (r.change) o.choices = r.options, o.choice = r.options.empty() ? -1 : int(r.option);
     // The line of help: what is said of it, or all of a text its row may have cut.
     if (!r.help.empty()) o.note = r.help;
     else if (r.kind == Kind::Info) o.note = r.value.empty() ? r.label : r.label.empty() ? r.value : r.label + ": " + r.value;
     else if (r.kind != Kind::Heading && r.value.size() > 34) o.note = r.value;
+    // (a prompt in a text is the app's font's: a word here)
+    for (std::string* t : {&o.label, &o.value, &o.detail, &o.note}) *t = plain_prompts(std::move(*t));
+    for (std::string& t : o.choices) t = plain_prompts(std::move(t));
     return o;
 }
 
@@ -254,12 +272,21 @@ NativePage::Did NativePage::update(App& app, double dt, const Look& look, PageRo
     v.text["title"] = look.title, v.text["side"] = look.side, v.text["window"] = look.window, v.text["empty"] = look.empty, v.text["back"] = look.back;
     v.text["message"] = look.message, v.number["message_bad"] = look.bad;
     v.text["typing"] = look.typing, v.text["typed"] = look.typed;
-    v.text["work"] = look.work, v.text["work_hint"] = look.work_hint, v.number["work_part"] = int(std::clamp(look.work_part, 0.0f, 1.0f) * 1000.0f);
+    v.text["work"] = look.work, v.text["work_title"] = look.work_title, v.text["work_hint"] = look.work_hint, v.number["work_part"] = int(std::clamp(look.work_part, 0.0f, 1.0f) * 1000.0f);
     v.number["page_serial"] = page_, v.number["focus_serial"] = moved_, v.number["focus"] = at, v.number["tab"] = look.tab;
+    paint_ = look.paint;
+    v.text["car"] = look.car, v.number["graph"] = look.graph, v.number["aside"] = !look.aside.shown ? 0 : look.aside.over ? 2 : 1;
+    if (look.aside.shown) {
+        v.text["aside_name"] = look.aside.name;
+        for (size_t i = 0; i < 4; ++i) v.text["aside_line" + std::to_string(i)] = i < look.aside.lines.size() ? look.aside.lines[i] : std::string();
+        v.number["bars"] = std::any_of(look.aside.bars.begin(), look.aside.bars.end(), [](float b) { return b >= 0; });
+        for (size_t i = 0; i < 4; ++i) v.number["bar" + std::to_string(i)] = int(std::clamp(look.aside.bars[i], 0.0f, 1.0f) * 100.0f + 0.5f);
+    }
     LobbyRows tabs, list, hints;
     for (const std::string& name : look.tabs) tabs.emplace_back().label = name;
     list.reserve(rows.size());
     for (const PageRow& r : rows) list.push_back(native_row(r));
+    if (at >= 0 && list[size_t(at)].note.empty()) list[size_t(at)].note = plain_prompts(look.help);
 
     // What the buttons do.
     std::vector<std::string> verbs;
@@ -273,11 +300,11 @@ NativePage::Did NativePage::update(App& app, double dt, const Look& look, PageRo
     if (at >= 0 && rows[size_t(at)].enabled) {
         const PageRow& r = rows[size_t(at)];
         if (r.press && !r.press_hint.empty()) hint("{Cross}", r.press_hint, "press");
-        else if (r.options.size() > 1) hint("{Cross}", "list", "press");
+        else if (r.change && r.options.size() > 1) hint("{Cross}", "list", "press");
         if (r.change && !app.touch_ui()) hint("{Left/Right}", r.slide ? "adjust" : "change", "");
         if (r.other && !r.other_hint.empty()) hint("{Square}", r.other_hint, "other");
     }
-    for (const auto& [sign, what] : look.hints) hint(sign, what, sign == "{Select}" ? "select" : sign == "{Start}" ? "start" : "");
+    for (const auto& [sign, what] : look.hints) hint(sign, what, sign.rfind("{Select", 0) == 0 ? "select" : sign == "{Start}" ? "start" : "");
     if (look.tabs.size() > 1 && !app.touch_ui()) hint("{L1} {R1}", "page", "");
     v.list("tabs", std::move(tabs)), v.list("rows", std::move(list)), v.list("hints", std::move(hints));
 
