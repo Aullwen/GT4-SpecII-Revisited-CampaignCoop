@@ -914,9 +914,14 @@ beside the save, in `<save>.modevents`.
   file sets, such as `[model] exhaust` or `driver = no`, comes with it.
 - **Exported disc cars are never sent** (see [Exporting a disc car](#exporting-a-disc-car)).
 - **The host's car rules apply to mod cars too**: the power limit, garage cars, allowed tires and the Nitrous rule.
-- **Mod courses are not sent.** Every player installs the course. The lobby compares the course file, the computer
-  drivers' line, the surface and the weather, says who lacks it or has another version, and starts only when all are the same. Name
-  and pictures may differ. A spectator needs the same course too.
+- **Mod courses under 32 MB travel.** That is the size of the course's own files together: its `.ini`, course file, drivers'
+  file, the files its recipe names and its pictures. A player who lacks the course gets it in the lobby, before the race; it is
+  checked and installed as `mods/dl-<number>/`. Through the relay server a lobby carries about 32 KB a second, so a course of
+  10 MB can take a few minutes.
+- **A course of 32 MB or more must be installed beforehand** by everyone, and so must one whose recipe takes parts of another
+  mod's course. The lobby says who lacks it.
+- **Everyone races the same version.** The lobby compares the course file, the drivers' line, the surface and the weather, and
+  starts only when all are the same. Name and pictures may differ. Spectators must have the course installed.
 - `files/` mods and texture packs are each player's own: they are not sent or checked. So a `sound_id` of
   your own does not travel: a player without the mod hears no engine from that car. `[sounds]` files do; the banks must end in
   `.engn`.
@@ -955,5 +960,4 @@ The in-game **Model viewer** and the Mods page's lists are the quickest way to l
 - **Electric cars** (`[powertrain] type = electric`, makers with `type = electric`): refused. The game has no drive
   without an engine. One gear and a curve of your own come closest.
 - **Menu music recordings** (`files/music/*.flac`): not read.
-- **Sending a mod course** to players who do not have it.
 - **Gran Turismo 4 Prologue** takes no mod cars.

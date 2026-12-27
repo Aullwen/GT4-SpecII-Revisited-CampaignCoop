@@ -5,6 +5,7 @@
 // uses goes into one SHA-256: the course file (its road, walls, start grid and scenery) and the drivers' file (the computer
 // drivers' line) as the game reads them, a recipe's built from this disc; its database row (the surface, the most cars, the
 // start); its weather. Its name and pictures do not.
+// (Sending the course to a player who lacks it: net/mod_course_package.h.)
 
 #include "gt4r/base/types.h"
 

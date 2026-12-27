@@ -254,9 +254,7 @@ private:
             courses.insert(at == courses.end() ? at : at + 1, {x.label, x.name});
         }
         // The mods' courses last: every player of the lobby needs the same one (net::Lobby::course_problem).
-        for (const db::SpecDb::ModCourse& c : app.db()->mod_courses())
-            if (c.loaded() && c.cars >= 2 && seen.insert(c.label).second && app.vfs()->exists("crs/" + c.label))
-                courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
+        add_mod_courses(courses);
         int photos = 0;
         for (const gt3r::LobbyCourse& c : courses) photos += track_.has_photo_file(app, c.label);
         LOG_INFO("Online: %zu courses, %d with a course photo on the disc", courses.size(), photos);
@@ -295,6 +293,16 @@ private:
         }
         set_courses(std::move(courses));
     }
+
+    // The mods' courses not in the list yet, at its end (the places before keep their numbers).
+    void add_mod_courses(std::vector<gt3r::LobbyCourse>& courses) {
+        courses_mods_ = app_.mods_generation();
+        for (const db::SpecDb::ModCourse& c : app_.db()->mod_courses())
+            if (c.loaded() && c.cars >= 2 && app_.vfs()->exists("crs/" + c.label) &&
+                std::none_of(courses.begin(), courses.end(), [&](const gt3r::LobbyCourse& have) { return have.label == c.label; }))
+                courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
+    }
+    u32 courses_mods_ = 0;
 
     // ---- The lobby's side (app/online_lobby.h).
 
@@ -369,6 +377,7 @@ private:
         net::Lobby& l = net::lobby();
         if (!replay_open_ && watch_frame()) return; // (a race asked to be watched waits for a replay's end)
         l.poll(); // (its events come to session_event through Lobby::observe)
+        if (courses_mods_ != app_.mods_generation() && app_.db() && app_.vfs()) add_mod_courses(courses_); // (a course came from the host)
         if (l.closed()) {
             l.end();
             return;
@@ -780,9 +789,13 @@ private:
         if (std::string why = l.patch_problem(choice_.label); !why.empty()) return why;
         return l.check_car ? l.check_car(with_digest(), l.host_member().limits) : std::string();
     }
+    static std::string sentence(std::string s) {
+        if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = char(s[0] - 'a' + 'A');
+        return s;
+    }
     std::string remote_problem() const override {
         net::Lobby& l = net::lobby();
-        if (const std::string why = l.course_problem(l.my_index()); !why.empty()) return "You cannot race here: " + why;
+        if (const std::string why = l.course_problem(l.my_index()); !why.empty()) return sentence(why);
         for (int i = 0; i < l.count(); ++i)
             if (i != l.my_index())
                 if (const std::string why = l.car_problem(i); !why.empty()) return l.name(i) + "'s car: " + why;
@@ -2726,7 +2739,7 @@ private:
             const std::string warned = host ? warnings_of(ns, p.id) : "";
             r.warn = car.blocked || !warned.empty();
             if (car.blocked)
-                if (const int i = index_of(p.id); i >= 0) r.note = l.course_problem(i).empty() ? "Its car cannot race here: " + l.car_problem(i) : "Cannot race here: " + l.course_problem(i);
+                if (const int i = index_of(p.id); i >= 0) r.note = l.course_problem(i).empty() ? "Its car cannot race here: " + l.car_problem(i) : sentence(l.course_problem(i));
             if (!warned.empty()) r.note = warned;
             if (!me)
                 if (const rv::Link link = ns.link(p.id); link.known) {

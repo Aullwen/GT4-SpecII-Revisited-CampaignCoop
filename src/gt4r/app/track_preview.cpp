@@ -64,13 +64,23 @@ float length_from(const course::CourseFile& cf, const Bytes& file) {
 
 } // namespace
 
-TrackPreview::~TrackPreview() {
+TrackPreview::~TrackPreview() { forget(); }
+
+void TrackPreview::follow_mods(App& app) {
+    if (mods_ == app.mods_generation()) return;
+    mods_ = app.mods_generation();
+    forget();
+}
+
+void TrackPreview::forget() {
     for (auto& [label, e] : entries_)
         for (Pic* p : {&e.map, &e.photo, &e.thumb, &e.logo})
             if (p->texture) SDL_DestroyTexture(p->texture);
+    entries_.clear(), lengths_.clear();
 }
 
 TrackPreview::Entry& TrackPreview::entry(App& app, const std::string& label) {
+    follow_mods(app);
     Entry& e = entries_[label];
     e.used = ++clock_;
     if (e.tried || label.empty() || !app.vfs()) return e;
@@ -195,6 +205,7 @@ TrackPreview::Info TrackPreview::info(App& app, const std::string& label) {
 
 float TrackPreview::length_m(App& app, const std::string& label) {
     if (label.empty()) return 0;
+    follow_mods(app);
     if (const auto known = lengths_.find(label); known != lengths_.end()) return known->second;
     // A course whose pictures were already read knows its length; don't re-read the file.
     if (const auto loaded = entries_.find(label);

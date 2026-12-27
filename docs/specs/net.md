@@ -491,12 +491,23 @@ its files are on their way, or why they were refused.
 
 ### Mod courses
 
-`net/mod_course_id.*`, `Lobby::identify_course`, `Lobby::course_problem`. A mod course is never sent. The host's record ends with
-`u8 'M'`, 32 bytes, str its name (48 bytes at most): the SHA-256 of the course file, the drivers' file, the course's database row
-and its weather, as this machine reads them (a recipe's files as built from its disc). A guest's ends with the digest of its own
-course of the host's label and an empty name, or without the tag when it has none (or a version before the tag). While the digests
-differ `waiting_for` names the player and the race does not start. A spectator's card carries the host's digest after the cars
-(`WatchCard::course_digest`), and a spectator without that very course is told so. A course of the disc has no digest.
+`net/mod_course_id.*`, `net/mod_course_package.*`, `app/online_mod_courses.cpp`. The host's record ends with `u8 'M'`, 32 bytes,
+str its name (48 bytes at most), u32 the size of its files, u8 1 and 32 bytes, or u8 0. The first digest is the SHA-256 of the
+course file, the drivers' file, the course's database row and its weather, as this machine reads them (a recipe's files as built
+from its disc); the second is its package's, when it can be sent. A guest's record ends with the digest of its own course of the
+host's label (no name, 0, 0), or without the tag when it has none (or a version before the tag). While the digests differ
+`course_problem` names the player and why, and `waiting_for` keeps the race from starting. A course of the disc has no digest.
+
+The package is the mod's own files for the course, never what a recipe takes from the disc: the INI, the course and drivers' files,
+the files the recipe names and the pictures; `GT4CRS1\0`, u32 the size unpacked, a zstd frame of str the label, u8 the count and
+each file's str path, u32 size and bytes. Files of 32 MB or more together are not sent (the size counted unpacked), nor a
+recipe that takes parts of a mod's course. A guest without the course, or with an earlier copy from a lobby, asks the host for it
+(the shared session's package transfer; the mod server has none), checks it (`validate_course_package`: the label, only files the
+INI names, the course made with this disc and read as a race reads it, PNG pictures of at most 2048 a side), installs it as
+`mods/dl-<the hash's first 12 digits>/` and compares the digest again. A player's own other version is left alone and named.
+
+A spectator's card carries the host's digest after the cars (`WatchCard::course_digest`); a spectator without that very course
+is told so, and is not sent it.
 
 ### Finding a lobby
 

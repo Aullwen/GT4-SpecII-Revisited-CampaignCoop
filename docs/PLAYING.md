@@ -680,8 +680,9 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    not allow, its tires included, is marked, and you cannot ready up with it. On a dirt or snow course every car races on
    dirt or snow tires.
 4. Each guest readies up; the host's *Start race* begins once everyone is ready and every car races on every copy (a car
-   another copy's disc builds differently is named). On a mod course everyone needs the same version of it installed: it is
-   not sent, and the lobby says who lacks it. *Remove a player* is the host's.
+   another copy's disc builds differently is named). A mod course under 32 MB is sent
+   to the players who lack it while the lobby waits; a larger one must be installed by everyone beforehand, and the lobby says
+   who lacks it. *Remove a player* is the host's.
 5. The race goes on for nobody's pause: Start opens the game's dialog box over it, to race on or leave. The names stand over the cars, the map has the
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
 6. After the results everyone is back in the lobby for another race.

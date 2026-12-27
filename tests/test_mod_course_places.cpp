@@ -11,8 +11,10 @@
 #include "gt4r/menu/course_art.h"
 #include "gt4r/net/lobby.h"
 #include "gt4r/net/mod_course_id.h"
+#include "gt4r/net/mod_course_package.h"
 
 #include "base/file.h"
+#include "base/sha256.h"
 #include "formats/png_writer.h"
 #include "vfs/vfs.h"
 
@@ -20,6 +22,7 @@
 #include <cmath>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <thread>
 
 using namespace gt4r;
@@ -41,13 +44,15 @@ gt3r::Tex1::Image plain(u32 w, u32 h, u32 color) {
     return out;
 }
 
+u32 autumn_size(Disc& d) { return u32(d.volume().read(*d.volume().find("crs/autumn")).size()); }
+
 struct CourseMachine {
     Session session;
     net::Lobby lobby{session};
     std::map<std::string, net::Lobby::CourseId> courses; // the mod courses here
     CourseMachine() {
         session.set_disc({"gt4", "another game"});
-        lobby.identify_course = [this](const std::string& label) {
+        lobby.identify_course = [this](const std::string& label, bool) {
             const auto it = courses.find(label);
             return it == courses.end() ? net::Lobby::CourseId{} : it->second;
         };
@@ -58,9 +63,9 @@ struct CourseMachine {
 
 TEST(mod_course_records) {
     net::Member m;
-    m.course = "own_ring", m.course_digest = std::string(62, 'a') + "09", m.course_name = "Own ring", m.lobby_name = "A lobby";
+    m.course = "own_ring", m.course_digest = std::string(62, 'a') + "09", m.course_name = "Own ring", m.course_size = 40u << 20, m.course_package = std::string(64, 'b'), m.lobby_name = "A lobby";
     const std::optional<net::Member> host = net::decode_member(net::encode_member(m, true)), guest = net::decode_member(net::encode_member(m, false));
-    CHECK(host && host->course_digest == m.course_digest && host->course_name == "Own ring" && host->lobby_name == "A lobby");
+    CHECK(host && host->course_digest == m.course_digest && host->course_name == "Own ring" && host->course_size == 40u << 20 && host->course_package == m.course_package && host->lobby_name == "A lobby");
     CHECK(guest && guest->course_digest == m.course_digest && guest->course_name.empty()); // (the name is the host's to give)
     m.course_digest = "not a digest";
     const std::optional<net::Member> bad = net::decode_member(net::encode_member(m, true));
@@ -90,17 +95,72 @@ TEST(mod_course_lobby_needs_the_same_course) {
     CHECK(pump([&] { return b.lobby.host_member().course == "own_ring"; }));
     // Both sides say who lacks it; the host itself never does.
     CHECK(a.lobby.course_problem(0).empty());
-    CHECK(a.lobby.course_problem(1).find("Own ring is not installed") != std::string::npos);
-    CHECK(b.lobby.course_problem(b.lobby.my_index()).find("Own ring is not installed") != std::string::npos);
+    CHECK(a.lobby.course_problem(1).find("Own ring must be installed") != std::string::npos);
+    CHECK(b.lobby.course_problem(b.lobby.my_index()).find("Own ring must be installed") != std::string::npos);
     b.courses["own_ring"] = {std::string(64, '2'), "Own ring"};
     CHECK(pump([&] { return a.lobby.member(1).course_digest == std::string(64, '2'); }));
-    CHECK(a.lobby.course_problem(1).find("not the host's version") != std::string::npos);
+    CHECK(a.lobby.course_problem(1).find("another version of the mod course Own ring") != std::string::npos);
     b.courses["own_ring"].digest = std::string(64, '1');
     CHECK(pump([&] { return a.lobby.course_problem(1).empty(); }));
     // A course of the disc asks nothing of anyone.
     a.lobby.change([](net::Member& m) { m.course = "tsukuba"; });
     CHECK(pump([&] { return b.lobby.host_member().course == "tsukuba" && b.lobby.host_member().course_digest.empty() && a.lobby.member(1).course_digest.empty(); }));
     CHECK(a.lobby.course_problem(1).empty() && b.lobby.course_problem(b.lobby.my_index()).empty());
+}
+
+// A course under 32 MB goes from the host to the guest that lacks it; a larger one is named with its size and never sent.
+TEST(mod_course_sent_in_the_lobby) {
+    Session::set_advertise_lan(false);
+    CourseMachine a, b;
+    std::string error;
+    CHECK(test::on_free_port([&](u16 port) { return a.session.host(port, "One", "", 0, &error); }));
+    a.lobby.begin("One");
+    CHECK(b.session.join("127.0.0.1:" + std::to_string(a.session.port()), "Two", "", 0, &error));
+    b.lobby.begin("Two");
+    const auto pump = [&](const std::function<bool()>& done) {
+        for (int t = 0; t < 8000; t += 2) {
+            a.lobby.poll(), b.lobby.poll();
+            if (done()) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    Bytes data(50000);
+    for (size_t i = 0; i < data.size(); ++i) data[i] = u8(i * 31 >> 3);
+    int came = 0;
+    b.lobby.wants_course = [&](const std::string& label) { return !b.courses.count(label); };
+    b.lobby.on_course = [&](const std::string& hash, Bytes blob, const net::Member& host, const std::string& from) -> std::string {
+        CHECK(blob == data && hash == gt3r::sha256_hex(data) && host.course == "own_ring" && from == "One");
+        ++came;
+        b.courses["own_ring"] = {host.course_digest, host.course_name};
+        return {};
+    };
+    CHECK(pump([&] { return a.lobby.heard(1) && b.lobby.heard(0); }));
+    a.courses["big_ring"] = {std::string(64, '3'), "Big ring", 45u << 20, "", nullptr};
+    a.lobby.change([](net::Member& m) { m.course = "big_ring"; });
+    CHECK(pump([&] { return b.lobby.host_member().course == "big_ring"; }));
+    CHECK(a.lobby.course_problem(1).find("Big ring (45 MB) must be downloaded beforehand") != std::string::npos);
+    CHECK(b.lobby.course_problem(b.lobby.my_index()) == a.lobby.course_problem(1) && came == 0);
+    a.courses["own_ring"] = {std::string(64, '1'), "Own ring", 100000, gt3r::sha256_hex(data), std::make_shared<const Bytes>(data)};
+    a.lobby.change([](net::Member& m) { m.course = "own_ring"; });
+    CHECK(pump([&] { return came == 1 && a.lobby.member(1).course_digest == std::string(64, '1'); }));
+    CHECK(a.lobby.course_problem(1).empty() && b.lobby.course_problem(b.lobby.my_index()).empty());
+}
+
+TEST(mod_course_package_format) {
+    net::CoursePackage p{"own_ring", {{"courses/own_ring.ini", Bytes{'[', ']'}}, {"files/crs/own_ring", Bytes(3000, 7)}}};
+    const Bytes blob = net::serialize_course_package(p);
+    const std::optional<net::CoursePackage> q = net::parse_course_package(blob);
+    CHECK(q && q->label == p.label && q->files == p.files && blob.size() < 1000);
+    for (size_t n = 0; n < blob.size(); ++n) CHECK(!net::parse_course_package(ByteSpan(blob.data(), n)));
+    for (const char* path : {"../out", "/out", "files/crs/own_ring", "a/b/c/d", ".hidden"}) { // (the third: twice)
+        net::CoursePackage bad = p;
+        bad.files.emplace_back(path, Bytes{1});
+        CHECK(!net::parse_course_package(net::serialize_course_package(bad)));
+    }
+    net::CoursePackage large = p;
+    large.files[1].second.resize(net::kMaxCourseFiles);
+    CHECK(!net::parse_course_package(net::serialize_course_package(large)));
 }
 
 TEST(mod_course_picture_paths) {
@@ -186,7 +246,40 @@ TEST(disc_mod_course_places) {
         CHECK(net::mod_course_digest(db, read, "autumn").empty() && net::mod_course_digest(db, read, "nowhere").empty());
         const auto other_line = [&](const std::string& path) { return path.ends_with(".ad") ? std::optional<Bytes>(Bytes{1, 2, 3}) : vfs.read(path); };
         CHECK(net::mod_course_digest(db, other_line, "own_ring") != id);
-        fs::remove_all(mods);
+
+        // Its package: taken as it is, refused when a file is added or the road is damaged, and the same course once installed.
+        u32 size = 0;
+        std::string why;
+        const std::optional<Bytes> blob = net::build_course_package(db, "own_ring", size, &why);
+        CHECK(blob && size > autumn_size(*d) && blob->size() < size);
+        const std::optional<net::CoursePackage> pack = blob ? net::parse_course_package(*blob, &why) : std::nullopt;
+        CHECK(pack && pack->files.size() == 3); // (the INI, the course file, its photo; no drivers' file beside it)
+        const fs::path clean = fs::temp_directory_path() / "gt4r_test_mod_course_sent";
+        fs::remove_all(clean), fs::create_directories(clean);
+        gt3r::Vfs there(&d->volume());
+        there.set_course_recipes(course::mod_course_recipes(&d->volume()));
+        there.scan_mods(clean.generic_string(), nullptr);
+        const auto read_there = [&there](const std::string& path) { return there.read(path); };
+        const auto list_there = [&there](const std::string& dir) { return there.list_dir(dir); };
+        if (pack) {
+            db::SpecDb before(read_there, list_there, "american");
+            CHECK(net::validate_course_package(*pack, before, read_there, "own_ring", &why));
+            CHECK(!net::validate_course_package(*pack, before, read_there, "other_ring"));
+            net::CoursePackage more = *pack, broken = *pack;
+            more.files.emplace_back("files/specdb.dbt", Bytes{1});
+            CHECK(!net::validate_course_package(more, before, read_there, "own_ring"));
+            for (auto& [path, data] : broken.files)
+                if (path == "files/crs/own_ring") data.resize(data.size() / 3);
+            CHECK(!net::validate_course_package(broken, before, read_there, "own_ring"));
+            CHECK(net::install_course_package(*pack, std::string(64, 'e'), clean.generic_string(), "Own ring", "One", &why));
+            there.scan_mods(clean.generic_string(), nullptr);
+            db::SpecDb after(read_there, list_there, "american");
+            CHECK(net::mod_course_digest(after, read_there, "own_ring") == id && after.mod_course("own_ring")->name == "Own ring");
+        }
+        // A recipe on a course of the disc sends its INI alone.
+        const std::optional<Bytes> recipe = net::build_course_package(db, "autumn_too", size, &why);
+        CHECK(recipe && recipe->size() < 1000);
+        fs::remove_all(clean), fs::remove_all(mods);
     }
     if (!any) SKIP("set GT4R_DISC to a Gran Turismo 4 disc");
 }
