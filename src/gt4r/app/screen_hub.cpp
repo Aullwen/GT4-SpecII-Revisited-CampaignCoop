@@ -79,7 +79,14 @@ public:
 
     void update(App& app, double dt) override {
         const MenuInput& m = app.menu();
-        const std::string stamp = !developer_ && app.disc() ? suspend_saves_of(app).stamp() : std::string();
+        // (The suspended races' files looked at twice a second, and at once when this page is back.)
+        const Uint64 now = SDL_GetTicks();
+        std::string stamp = suspend_stamp_;
+        if (disc_ != app.disc() || now - suspend_seen_ > 400 || now >= suspend_next_) {
+            stamp = !developer_ && app.disc() ? suspend_saves_of(app).stamp() : std::string();
+            suspend_next_ = now + 500;
+        }
+        suspend_seen_ = now;
         if (items_.empty() || disc_ != app.disc() || stamp != suspend_stamp_) {
             suspend_stamp_ = stamp;
             build(app);
@@ -324,6 +331,7 @@ private:
     std::vector<Item> items_;
     const Disc* disc_ = nullptr;
     std::string suspend_stamp_;
+    Uint64 suspend_seen_ = 0, suspend_next_ = 0; // (ms: the last update, and when the files are looked at again)
     RowPointer mouse_;
     NativePage native_;
     PageRows rows_; // (Developer tools on the game's page)

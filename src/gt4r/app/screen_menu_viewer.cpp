@@ -518,10 +518,17 @@ private:
     // The suspended races kept for the disc, read again when they change; the title's Resume race goes with them (menu/title_page.h).
     void look_for_suspended_runs(App& app) {
         if (!player_ || !app.disc()) return;
-        const std::string stamp = suspend_saves_of(app).stamp();
-        if (stamp != suspend_stamp_) {
-            suspend_stamp_ = stamp;
-            suspend_runs_ = suspend_saves_of(app).runs();
+        // (Its files looked at twice a second, and at once when this page is back: at every picture they cost a phone's storage.)
+        const Uint64 now = SDL_GetTicks();
+        const bool look = suspend_stamp_.empty() || now - suspend_seen_ > 400 || now >= suspend_next_;
+        suspend_seen_ = now;
+        if (look) {
+            suspend_next_ = now + 500;
+            const std::string stamp = suspend_saves_of(app).stamp();
+            if (stamp != suspend_stamp_) {
+                suspend_stamp_ = stamp;
+                suspend_runs_ = suspend_saves_of(app).runs();
+            }
         }
         const bool any = !suspend_runs_.empty();
         if (std::exchange(runtime_->title_resume, any) && !any) menu::drop_title_resume(*runtime_);
@@ -1511,6 +1518,7 @@ private:
     std::optional<race::suspend::Checkpoint> pending_resume_;
     bool resume_launched_ = false;
     std::string suspend_stamp_;
+    Uint64 suspend_seen_ = 0, suspend_next_ = 0; // (ms: when look_for_suspended_runs last ran, and when it looks again)
     std::vector<race::suspend::SuspendedRun> suspend_runs_;
     SuspendPrompt suspend_prompt_;
     std::optional<RaceStart> pending_start_;
