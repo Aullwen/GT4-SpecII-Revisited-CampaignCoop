@@ -224,6 +224,9 @@ private:
         for (const db::CourseEntry& c : app.db()->courses())
             if (!seen.count(c.label) && !c.name.empty() && can_show(c.name) && c.label.rfind("l_", 0) != 0 && vfs->exists("crs/" + c.label))
                 seen.insert(c.label), courses_.push_back({c.label, c.name});
+        // (a mod's course whose name the font has no letters for: by its label, as in the Quick race)
+        for (const db::SpecDb::ModCourse& c : app.db()->mod_courses())
+            if (c.loaded() && !seen.count(c.label) && vfs->exists("crs/" + c.label)) seen.insert(c.label), courses_.push_back({c.label, c.label});
         if (courses_.empty() || cars_->cars().empty()) throw FormatError("This disc has no courses or cars to race.");
         // The versions of each car the disc's Gran Turismo mode races field (their ENEMY_CARS rows), named after a race.
         for (const menu::SaveEditor::EventList& l : editor.events())

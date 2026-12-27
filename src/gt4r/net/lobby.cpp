@@ -16,7 +16,13 @@ namespace {
 constexpr u8 kRecordVersion = 1;
 constexpr size_t kMaxRecord = 1024; // (Session::set_car_info's limit)
 constexpr size_t kLobbyNameMax = 32; // (the lobby list's, relay_directory.cpp)
+constexpr size_t kCourseNameMax = 48;
 const Member kNobody{};
+
+int hex_digit(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+bool is_digest(const std::string& s) {
+    return s.size() == 64 && std::all_of(s.begin(), s.end(), [](char c) { return hex_digit(c) >= 0; });
+}
 
 } // namespace
 
@@ -104,7 +110,10 @@ Bytes encode_member(const Member& m, bool host) {
     // record's 1 KB ride; a big garage-car record drops the oldest chat first.
     // The lobby's name after everything (a reader that knows none stops before it, its chat read): u8 'L', str.
     const std::string lobby_name = host ? m.lobby_name.substr(0, kLobbyNameMax) : std::string();
-    const size_t name_size = lobby_name.empty() ? 0 : 2 + lobby_name.size();
+    // The mod course at the very end: u8 'M', its digest's 32 bytes, str its name (the host's).
+    const std::string course_name = host ? clean_chat_text(m.course_name.substr(0, kCourseNameMax)) : std::string();
+    const size_t course_size = is_digest(m.course_digest) ? 1 + 32 + 1 + course_name.size() : 0;
+    const size_t name_size = (lobby_name.empty() ? 0 : 2 + lobby_name.size()) + course_size;
     if (!m.chat.empty()) {
         size_t first = m.chat.size() > kChatTail ? m.chat.size() - kChatTail : 0;
         auto ext_size = [&] {
@@ -123,6 +132,11 @@ Bytes encode_member(const Member& m, bool host) {
         }
     }
     if (!lobby_name.empty() && w.data.size() + name_size <= kMaxRecord) w.u8_('L'), w.str(lobby_name);
+    if (course_size && w.data.size() + course_size <= kMaxRecord) {
+        w.u8_('M');
+        for (size_t i = 0; i < 64; i += 2) w.u8_(u8(hex_digit(m.course_digest[i]) << 4 | hex_digit(m.course_digest[i + 1])));
+        w.str(course_name);
+    }
     return w.data;
 }
 
@@ -185,6 +199,12 @@ std::optional<Member> decode_member(ByteSpan data) {
             }
         } else if (next == 'L' && (flags & 1)) {
             m.lobby_name = clean_chat_text(r.str()).substr(0, kLobbyNameMax);
+        } else if (next == 'M') {
+            static const char hex[] = "0123456789abcdef";
+            m.course_digest.clear();
+            for (const u8 b : r.bytes(32)) m.course_digest += hex[b >> 4], m.course_digest += hex[b & 15];
+            m.course_name = clean_chat_text(r.str()).substr(0, kCourseNameMax);
+            if (!is_digest(m.course_digest)) return std::nullopt;
         } else break;
         next = r.ok() && r.remaining() ? r.u8_() : 0;
     }
@@ -241,6 +261,10 @@ void Lobby::publish() {
 void Lobby::change(const std::function<void(Member&)>& f) {
     f(mine_);
     if (mine_.choice && describe_car) describe_car(*mine_.choice);
+    if (host()) {
+        const CourseId id = identify_course ? identify_course(mine_.course) : CourseId{};
+        mine_.course_digest = id.digest, mine_.course_name = id.name;
+    }
     publish();
 }
 
@@ -392,6 +416,11 @@ void Lobby::poll() {
     // A guest enters the barrier as it joins, before the host's record (its round) has come: joining a session past its
     // first race, it takes the host's round once that record is here, or the host would wait for it forever.
     if (!host() && heard(0) && mine_.sync > 0 && mine_.sync < round()) change([r = round()](Member& m) { m.sync = r; });
+    // A guest tells the host which course it has where the host's is a mod's (its mods may change while it is here).
+    if (!host() && heard(0)) {
+        const std::string own = host_member().course_digest.empty() || !identify_course ? std::string() : identify_course(host_member().course).digest;
+        if (own != mine_.course_digest) change([&](Member& m) { m.course_digest = own; });
+    }
     fetch_packages();
     if (!loading_) take_from_server();
     if (!host()) return;
@@ -498,6 +527,7 @@ void Lobby::on_event(const gt3r::net::Event& e) {
         const bool no_nitrous = host_member().limits.no_nitrous;
         WatchCard card; // (what a spectator's machine builds the race of)
         card.disc = disc_id, card.course = race.course, card.rules = race.rules, card.round = race.round, card.no_nitrous = no_nitrous;
+        card.course_digest = host_member().course_digest;
         card.lobby = host_member().lobby_name.empty() ? name(0) + "'s lobby" : host_member().lobby_name;
         for (u8 id : e.grid) {
             if (gt3r::net::is_cpu_id(id)) {
@@ -657,6 +687,16 @@ std::string Lobby::patch_problem(const std::string& label) const {
     return psp ? "only when every player has the PSP cars patch" : "only when every player has the LM Restoration patch, or nobody has";
 }
 
+std::string Lobby::course_problem(int index) const {
+    const Member& h = host_member();
+    if (h.course_digest.empty()) return h.course_name.empty() ? std::string() : "the mod course " + h.course_name + " cannot be read"; // (the host's own word)
+    if (index == 0 || !heard(index)) return {};
+    const Member& m = member(index);
+    if (m.course_digest == h.course_digest) return {};
+    const std::string name = h.course_name.empty() ? h.course : h.course_name;
+    return m.course_digest.empty() ? "the mod course " + name + " is not installed" : "the mod course " + name + " is not the host's version";
+}
+
 std::string Lobby::cpu_problem() const {
     for (size_t i = 0; i < cpu_cars_.size(); ++i)
         if (const std::string why = patch_problem(cpu_cars_[i].label); !why.empty()) return "CPU " + std::to_string(i + 1) + "'s car: " + why;
@@ -692,6 +732,7 @@ std::string Lobby::waiting_for() {
         const Member& m = member(i);
         if (m.sequence < 8 || !m.choice || m.sync != round()) return name(i);
         if (const std::string why = car_problem(i); !why.empty()) return name(i) + ": " + why;
+        if (const std::string why = course_problem(i); !why.empty()) return name(i) + ": " + why;
     }
     return cpu_problem();
 }

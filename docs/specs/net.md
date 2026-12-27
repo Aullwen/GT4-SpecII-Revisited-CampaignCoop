@@ -489,6 +489,15 @@ installed as `mods/dl-<the hash's first 12 digits>/` with the pictures (the bodi
 and the database read again; the car is then checked as any other (its digest the owner's). Until then the panel says
 its files are on their way, or why they were refused.
 
+### Mod courses
+
+`net/mod_course_id.*`, `Lobby::identify_course`, `Lobby::course_problem`. A mod course is never sent. The host's record ends with
+`u8 'M'`, 32 bytes, str its name (48 bytes at most): the SHA-256 of the course file, the drivers' file, the course's database row
+and its weather, as this machine reads them (a recipe's files as built from its disc). A guest's ends with the digest of its own
+course of the host's label and an empty name, or without the tag when it has none (or a version before the tag). While the digests
+differ `waiting_for` names the player and the race does not start. A spectator's card carries the host's digest after the cars
+(`WatchCard::course_digest`), and a spectator without that very course is told so. A course of the disc has no digest.
+
 ### Finding a lobby
 
 `net/discovery.*`: the host of a lobby on the local network answers on the first free UDP port of 47640 .. 47643; a guest's

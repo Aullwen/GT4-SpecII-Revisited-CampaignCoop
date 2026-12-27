@@ -86,6 +86,12 @@ Finish any suspended race before you update: a suspended race only resumes in th
 - **Smoke from the exhaust,** such as a diesel's black smoke. Mod makers choose the color, thickness, size and how much there is at idle
 - Smoke can follow the revs, for example none at low revs and full smoke from 3,400 rpm
 
+### Mod courses in more places
+- **Mod courses are on Arcade's course pages and in GT Mode's course halls**, beside the game's own, for races, practice, free run and photo drive. Before, only Quick race and the Event creator had them
+- **Mod courses online:** the host can choose one in the lobby. Everyone needs the same version of it installed, because courses are not sent. The lobby says who lacks it, and the race waits until everyone has it
+- **Courses can bring their own photo, logo, map and small picture.** The game makes any that are missing
+- Mod makers choose the page a course is on, write its description, and can add a reverse direction
+
 ### Disc images
 More patched versions of Spec II v1.10 now start, offline and online. All are made from the **USA** Gran Turismo 4 Online Public Beta:
 

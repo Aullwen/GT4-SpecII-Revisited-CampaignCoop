@@ -253,6 +253,10 @@ private:
             auto at = std::find_if(courses.begin(), courses.end(), [&](const gt3r::LobbyCourse& c) { return c.label == x.after; });
             courses.insert(at == courses.end() ? at : at + 1, {x.label, x.name});
         }
+        // The mods' courses last: every player of the lobby needs the same one (net::Lobby::course_problem).
+        for (const db::SpecDb::ModCourse& c : app.db()->mod_courses())
+            if (c.loaded() && c.cars >= 2 && seen.insert(c.label).second && app.vfs()->exists("crs/" + c.label))
+                courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
         int photos = 0;
         for (const gt3r::LobbyCourse& c : courses) photos += track_.has_photo_file(app, c.label);
         LOG_INFO("Online: %zu courses, %d with a course photo on the disc", courses.size(), photos);
@@ -730,7 +734,7 @@ private:
             const std::array<u8, 3>& c = (*paints)[m.choice->paint].rgb;
             out.rgb = u32(c[0]) | u32(c[1]) << 8 | u32(c[2]) << 16;
         }
-        out.blocked = !l.car_problem(i).empty();
+        out.blocked = !l.car_problem(i).empty() || !l.course_problem(i).empty();
         return out;
     }
 
@@ -763,6 +767,8 @@ private:
         for (int i = 0; i < l.count(); ++i)
             if (const std::string why = l.car_problem(i); !why.empty())
                 return (i == l.my_index() ? std::string("Your car") : l.name(i) + "'s car") + ": " + why;
+        for (int i = 0; i < l.count(); ++i)
+            if (const std::string why = l.course_problem(i); !why.empty()) return l.name(i) + ": " + why;
         return l.cpu_problem();
     }
     std::string ready_problem() const override {
@@ -776,6 +782,7 @@ private:
     }
     std::string remote_problem() const override {
         net::Lobby& l = net::lobby();
+        if (const std::string why = l.course_problem(l.my_index()); !why.empty()) return "You cannot race here: " + why;
         for (int i = 0; i < l.count(); ++i)
             if (i != l.my_index())
                 if (const std::string why = l.car_problem(i); !why.empty()) return l.name(i) + "'s car: " + why;
@@ -1228,7 +1235,9 @@ private:
         if (!card.disc.empty() && card.disc != l.disc_id) return watch_failed("That race is on another disc of the game."), false;
         gt3r::Vfs* vfs = app_.vfs();
         const std::string forward = card.course.rfind("r_", 0) == 0 ? card.course.substr(2) : card.course.front() == '_' ? card.course.substr(1) : card.course;
-        if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed("This disc does not have the race's course."), false;
+        if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed(card.course_digest.empty() ? "This disc does not have the race's course." : "The race is on a mod course that is not installed here."), false;
+        if (!card.course_digest.empty() && online_course_id(app_, card.course).digest != card.course_digest)
+            return watch_failed("The race is on another version of the mod course installed here."), false;
         if (!watch_cars_here(card)) return false;
         if (watched_round_ == card.round) return false; // (left already, or just seen)
         watched_round_ = card.round;
@@ -1996,6 +2005,8 @@ private:
     std::string course_name(const std::string& label) const {
         for (const gt3r::LobbyCourse& c : courses_)
             if (c.label == label || c.label == "_" + label || "_" + c.label == label) return c.name;
+        // (a mod course this machine lacks: by the name the host gave it)
+        if (const net::Member& h = net::lobby().host_member(); h.course == label && !h.course_name.empty()) return h.course_name;
         return label;
     }
     void update_view_track(MenuInput& m) {
@@ -2715,7 +2726,7 @@ private:
             const std::string warned = host ? warnings_of(ns, p.id) : "";
             r.warn = car.blocked || !warned.empty();
             if (car.blocked)
-                if (const int i = index_of(p.id); i >= 0) r.note = "Its car cannot race here: " + l.car_problem(i);
+                if (const int i = index_of(p.id); i >= 0) r.note = l.course_problem(i).empty() ? "Its car cannot race here: " + l.car_problem(i) : "Cannot race here: " + l.course_problem(i);
             if (!warned.empty()) r.note = warned;
             if (!me)
                 if (const rv::Link link = ns.link(p.id); link.known) {

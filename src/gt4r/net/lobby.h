@@ -91,6 +91,10 @@ struct Member {
     LobbyLimits limits;
     int player_limit = kMaxLobbyPlayers; // host: humans including the host
     std::vector<ChatLine> chat;          // its last messages (the 'C' extension), oldest first
+    // The mod course (docs/specs/net.md "Mod courses"), the 'M' extension at the very end: the host's course as its machine has
+    // it, 64 hex digits (net/mod_course_id.h) and its name; a guest's the digest of its own course of that label. "" : a course
+    // of the disc, or (a guest's) none here.
+    std::string course_digest, course_name;
     std::string lobby_name;              // host: the lobby's name ('L', after the chat; "": the host's name)
     bool operator==(const Member& o) const;
 };
@@ -177,6 +181,14 @@ public:
     SpecIIDisc our_disc = SpecIIDisc::None;
     // Why a car may not race because the players' discs, by their patches, have other makes of it ("" : it may).
     std::string patch_problem(const std::string& label) const;
+    // Mod courses: the digest and the name of this machine's mod course of a label (both empty for a course of the disc or one it
+    // lacks), by whoever has the disc; asked every frame, so kept there. The race starts only with the same course everywhere.
+    struct CourseId {
+        std::string digest, name;
+    };
+    std::function<CourseId(const std::string& label)> identify_course;
+    // Why a player cannot race on the host's course ("" : it can): it lacks the mod course, or has another make of it.
+    std::string course_problem(int index) const;
     std::string cpu_problem() const; // the same of the host's CPU cars: the first that may not, named
     std::string car_problem(int index); // ("" : none, or it has no car yet)
     // A guest's sight of the host's CPU cars (ours): their cars as the host's session tells them, and the first that cannot

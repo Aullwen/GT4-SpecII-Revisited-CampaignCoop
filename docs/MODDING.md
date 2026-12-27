@@ -795,9 +795,48 @@ layout layer.
 
 ### Where mod courses show up
 
-The Quick race lists them after the disc's courses, in Arcade's Single Race and in a custom race. A label the disc
-already has is left out. The disc's own menus, Gran Turismo mode and mod events do not offer them, and they are not
-offered online.
+| Place | How |
+|---|---|
+| Arcade's course pages | at the end of the page of its `category` |
+| Gran Turismo mode's course halls | the same: free run, practice, race event and photo drive, as for the disc's courses |
+| Quick race, Event creator | after the disc's courses |
+| Mod events | `course = <label>` |
+| Online lobbies | after the disc's courses, for the host to choose ([Online](#online)) |
+
+```ini
+[course]
+category = circuit     ; circuit, city, road or dirt: its page in Arcade and its hall in GT Mode
+description = A short ring through the woods.   ; GT Mode's course page
+height = 24            ; metres between its lowest and highest point, shown there
+```
+
+Without `category` it goes where its `base` is, else with the dirt and snow courses if its surface is one, else with the
+original courses. A course needs `cars` of 2 or more for Arcade and online. A label the disc already has is left out.
+**A reverse course** is a second course named `r_<label>`: Arcade and GT Mode then ask for the direction, as for the disc's.
+Mod courses do not count toward the game's completion.
+
+### A course's pictures
+
+```ini
+[pictures]             ; PNG files of the mod
+photo = pictures/ring.png        ; 640 x 448 or larger, the same shape
+logo = pictures/ring-logo.png    ; its name as a logo, see-through behind; shown 170 x 60 at most
+map = pictures/ring-map.png      ; square, see-through behind
+thumb = pictures/ring-small.png  ; 88 x 44, for lists
+```
+
+They show wherever the disc's do: Arcade, GT Mode, the replay's logo, the Quick race and the online lobby. Each is
+optional. Without one the game makes it:
+
+| Missing | Shown instead |
+|---|---|
+| `photo` | the photo and movie of its `base`; without a base, its map on a plain ground |
+| `logo` | the course's name in the game's font |
+| `map` | the course file's own map |
+| `thumb` | the middle of the photo |
+
+A reverse course uses the forward one's pictures. Add a `thumb` when the photo is large: lists then open faster. A picture that
+cannot be read is named in the log, and the made one is shown.
 
 ---
 
@@ -875,7 +914,9 @@ beside the save, in `<save>.modevents`.
   file sets, such as `[model] exhaust` or `driver = no`, comes with it.
 - **Exported disc cars are never sent** (see [Exporting a disc car](#exporting-a-disc-car)).
 - **The host's car rules apply to mod cars too**: the power limit, garage cars, allowed tires and the Nitrous rule.
-- **Mod courses are not offered online.** The lobby's course list is the disc's.
+- **Mod courses are not sent.** Every player installs the course. The lobby compares the course file, the computer
+  drivers' line, the surface and the weather, says who lacks it or has another version, and starts only when all are the same. Name
+  and pictures may differ. A spectator needs the same course too.
 - `files/` mods and texture packs are each player's own: they are not sent or checked. So a `sound_id` of
   your own does not travel: a player without the mod hears no engine from that car. `[sounds]` files do; the banks must end in
   `.engn`.
@@ -914,5 +955,5 @@ The in-game **Model viewer** and the Mods page's lists are the quickest way to l
 - **Electric cars** (`[powertrain] type = electric`, makers with `type = electric`): refused. The game has no drive
   without an engine. One gear and a curve of your own come closest.
 - **Menu music recordings** (`files/music/*.flac`): not read.
-- **Mod courses online**, and mod courses in Gran Turismo mode or mod events.
+- **Sending a mod course** to players who do not have it.
 - **Gran Turismo 4 Prologue** takes no mod cars.

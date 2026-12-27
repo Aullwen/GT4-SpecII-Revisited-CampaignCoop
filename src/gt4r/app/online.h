@@ -25,6 +25,9 @@ struct GameState;
 // The disc's side of the lobby (cars built, digests made): set up for the open disc; the lobby's session named for it.
 // False when this disc has no online races (Prologue, a program whose tables are not mapped).
 bool online_setup(App& app);
+// This machine's mod course of a label, as the players of a lobby compare theirs (net/mod_course_id.h); empty for a course of the
+// disc and for one it lacks. Kept until the mods change.
+net::Lobby::CourseId online_course_id(App& app, const std::string& label);
 // The lobby's part for mod cars (online_mod_cars.cpp): ours described with their packages and offered, another player's that
 // this disc lacks fetched, checked and installed as a mod.
 void online_mod_cars(App& app, net::Lobby& lobby);

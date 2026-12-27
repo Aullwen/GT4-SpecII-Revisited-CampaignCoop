@@ -11,6 +11,7 @@
 // relay server; `paint`, `tire`, `mt=1`, `races=2` more; `port`). The race itself reads GT4R_RACE as Drive does.
 
 #include "gt4r/app/online.h"
+#include "gt4r/net/mod_course_id.h"
 #include "gt4r/net/version_check.h"
 
 #include "base/config.h"
@@ -28,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <map>
 #include <set>
 
 namespace gt4r {
@@ -73,6 +75,23 @@ bool host_lan(Session& s, int port, const std::string& name, std::string* error)
 
 } // namespace
 
+net::Lobby::CourseId online_course_id(App& app, const std::string& label) {
+    static std::map<std::string, net::Lobby::CourseId> kept; // (a course of ten megabytes, asked for every frame)
+    static const db::SpecDb* of = nullptr;
+    static u32 mods = 0;
+    db::SpecDb* sdb = app.db();
+    if (!sdb || label.empty()) return {};
+    if (of != sdb || mods != app.mods_generation()) kept.clear(), of = sdb, mods = app.mods_generation();
+    if (const auto it = kept.find(label); it != kept.end()) return it->second;
+    net::Lobby::CourseId id;
+    if (const db::SpecDb::ModCourse* c = sdb->mod_course(label)) {
+        gt3r::Vfs* vfs = app.vfs();
+        id.digest = net::mod_course_digest(*sdb, [vfs](const std::string& path) { return vfs->read(path); }, label), id.name = c->name;
+        LOG_INFO("Online: mod course %s (%s): %s", label.c_str(), c->mod.c_str(), id.digest.empty() ? "not read" : id.digest.c_str());
+    }
+    return kept[label] = id;
+}
+
 bool online_setup(App& app) {
     if (!app.disc() || !app.db() || !app.vfs()) return false;
     const std::optional<rv::OnlineDisc> disc = net::online_disc(app.disc()->info());
@@ -113,6 +132,7 @@ bool online_setup(App& app) {
     l.power_of = [b](const net::CarChoice& c) { return b->power(c); };
     l.weight_of = [b](const net::CarChoice& c) { return b->weight(c); };
     l.top_speed_of = [b](const net::CarChoice& c) { return b->top_speed(c); };
+    l.identify_course = [a = &app](const std::string& label) { return online_course_id(*a, label); };
     online_mod_cars(app, l);
     return true;
 }
