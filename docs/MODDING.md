@@ -807,7 +807,8 @@ layout layer.
 [course]
 category = circuit     ; circuit, city, road or dirt: its page in Arcade and its hall in GT Mode
 description = A short ring through the woods.   ; GT Mode's course page
-height = 24            ; metres between its lowest and highest point, shown there
+height = 24            ; metres between its lowest and highest point (else measured on the road)
+short_name = My Ring   ; under its small picture in Arcade, about 14 letters (else the name, cut short)
 ```
 
 Without `category` it goes where its `base` is, else with the dirt and snow courses if its surface is one, else with the

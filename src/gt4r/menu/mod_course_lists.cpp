@@ -65,12 +65,21 @@ Value course_entry(GameNatives& n, const ModCourse& c, const std::string& key, b
     auto o = std::make_shared<Object>("ArcadeCourse");
     Runtime* rt = &n.rt;
     o->set("code", Value::string(key));
-    o->property("length", [rt, label = c.label] { return Value::number(course_road_length(*rt, label)); });
-    o->set("height", Value::number(c.height));
+    o->property("length", [rt, label = c.label] { return Value::number(course_road(*rt, label).length); });
+    if (c.height > 0) o->set("height", Value::number(c.height));
+    else o->property("height", [rt, label = c.label] { return Value::number(course_road(*rt, label).height); });
     o->set("has_reverse", Value::integer(has_reverse));
     o->set("can_splitbattle", Value::integer(c.cars >= 2));
     o->set("can_arcade", Value::integer(c.cars >= 2)); // (Arcade's single race needs an opponent)
     return object_value(o);
+}
+
+// At most `n` bytes of a name, no letter cut in two, no space at the end.
+std::string cut_name(const std::string& s, size_t n) {
+    while (n > 0 && n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
+    std::string out = s.substr(0, n);
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
 }
 
 } // namespace
@@ -114,7 +123,10 @@ void add_mod_courses_to_lists(GameNatives& n, const std::shared_ptr<Module>&) {
 }
 
 void add_mod_course_texts(Runtime& rt, const ModCourse& c, const std::string& name) {
-    for (const char* page : {"CourseName", "CourseNameShort", "CourseNameTitle", "CourseNameCaption"}) rt.add_text(page, c.label, name);
+    for (const char* page : {"CourseName", "CourseNameTitle", "CourseNameCaption"}) rt.add_text(page, c.label, name);
+    // Under the thumbnails of Arcade's course strip, a card 80 wide.
+    constexpr size_t kShort = 16;
+    rt.add_text("CourseNameShort", c.label, !c.short_name.empty() ? c.short_name : name.size() > kShort ? cut_name(name, kShort - 2) + "..." : name);
     // Gran Turismo mode's course page asks for its text as one key (translate(ROOT, "CRSINFO|<label>")).
     rt.add_text({}, "CRSINFO|" + c.label, c.description);
 }

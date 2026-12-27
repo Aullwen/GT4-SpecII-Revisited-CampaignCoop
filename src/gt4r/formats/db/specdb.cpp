@@ -687,6 +687,7 @@ static void read_course_display(const gt3r::IniDocument& ini, SpecDb::ModCourse&
         if (k == "circuit" || k == "city" || k == "road" || k == "dirt") c.category = k;
         else warn("category: circuit, city, road or dirt, not '" + *v + "'");
     }
+    c.short_name = ini.get("course", "short_name").value_or("");
     c.description = ini.get("course", "description").value_or("");
     if (const std::optional<std::string> v = ini.get("course", "height"); v && !v->empty()) {
         char* end = nullptr;

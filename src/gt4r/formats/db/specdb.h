@@ -161,6 +161,7 @@ public:
         int surface = 0;      // 0 dry, 1 wet, 2 dirt, 3 snow
         // How the game's course pages show it (menu/mod_course_lists.cpp, menu/course_art.h).
         std::string category;    // `category`: "circuit", "city", "road" or "dirt"; empty: its base's, else by its surface
+        std::string short_name;  // `short_name`: under its thumbnail in Arcade (empty: the name, cut short)
         std::string description; // `description`: Gran Turismo mode's course page
         float height = 0;        // `height`: its height difference in metres
         // `[pictures] photo, logo, map, thumb`: PNG files of the mod, by their path from its folder (host paths; empty: none).

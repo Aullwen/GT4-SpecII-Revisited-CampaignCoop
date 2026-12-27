@@ -139,7 +139,10 @@ Image name_picture(ByteSpan fnt, const std::string& name) {
     const gt3r::text::LatinFont* font = nullptr;
     for (const gt3r::text::LatinFont& f : file.fonts) {
         const bool all = std::all_of(letters.begin(), letters.end(), [&](char32_t c) { return c == U' ' || f.has(u32(c)); });
-        if (all && f.has('A') && f.has('a') && (!font || f.line_height > font->line_height)) font = &f; // (the largest: it is shown smaller)
+        if (!all || !f.has('A') || !f.has('a')) continue;
+        // The course pages' own bold letters ("hb_24"), the largest of them: it is shown smaller. Another only without them.
+        const auto rank = [](const gt3r::text::LatinFont& x) { return x.name.rfind("hb", 0) == 0 ? 2 : x.name.rfind("h", 0) == 0 ? 1 : 0; };
+        if (!font || std::pair(rank(f), f.line_height) > std::pair(rank(*font), font->line_height)) font = &f;
     }
     if (!font || letters.empty()) return {};
     TextStyle style;
