@@ -507,7 +507,7 @@ struct RaceHud::Impl {
             draw_text(font("hn_20R", 115), L + 150, 50, 0, kGt7White, o, buf);
         }
         if (s.show_time) {
-            const float ty = s.driver_view ? 84.0f : 16.0f; // (under the car's mirror)
+            const float ty = s.driver_view || !s.touch_controls.empty() ? 84.0f : 16.0f; // (under the car's mirror and the touch controls' top row)
             fill({262, ty, 116, 25}, 16, 20, 28, o * 0.78f);
             draw_text(font("hn_20R", 110), 320, ty + 19, kCentered, kGt7White, o,
                       race::format_lap_time(s.lap_ms >= 0 ? s.lap_ms : s.total_ms));
@@ -554,13 +554,15 @@ struct RaceHud::Impl {
             }
             fill({L + 14, y, 22, 17}, 8, 10, 14, o * 0.85f);
             draw_text(font("hn_20R", 82), L + 25, y + 13, kCentered, kGt7White, o, std::to_string(st->place));
-            gt7_fit(font("hm_16", 78, 1), L + 42, y + 13, 0, st->player ? kGt7Black : kGt7White, o, st->name, st->player || st->gap_ms <= 0 ? 126.0f : 74.0f);
+            const FontSpec names = font("hm_16", 78, 1), gaps = font("hm_16", 70, 1);
+            float room = 126; // (the name's: what the gap leaves of the row)
             if (st->gap_ms > 0) {
                 char buf[24];
-                std::snprintf(buf, sizeof buf, "+ %.3f", double(st->gap_ms) / 1000.0);
-                draw_text(font("hm_16", 78, 1), L + (st->player ? 220.0f : 168.0f), y + 13, kEndsAtPen,
-                          st->player ? kGt7White : kTextGray, o, buf);
+                std::snprintf(buf, sizeof buf, "+%.3f", double(st->gap_ms) / 1000.0);
+                gt7_fit(gaps, L + (st->player ? 220.0f : 168.0f), y + 13, kEndsAtPen, st->player ? kGt7White : kTextGray, o, buf, 44);
+                if (!st->player) room -= std::min(text_width(gaps, buf), 44.0f) + 5;
             }
+            gt7_fit(names, L + 42, y + 13, 0, st->player ? kGt7Black : kGt7White, o, st->name, room);
             y += 19;
             if (y > 300) break;
         }
