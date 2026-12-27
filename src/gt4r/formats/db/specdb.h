@@ -156,8 +156,20 @@ public:
         std::string label, name, mod, file, error;
         u32 id = 0; // its COURSE row; 0: left out
         gt3r::course::CourseWeather weather;
+        std::string base;     // the disc course it starts from; empty: none, or a file of the mod
+        int cars = 6;         // the most cars on it
+        int surface = 0;      // 0 dry, 1 wet, 2 dirt, 3 snow
+        // How the game's course pages show it (menu/mod_course_lists.cpp, menu/course_art.h).
+        std::string category;    // `category`: "circuit", "city", "road" or "dirt"; empty: its base's, else by its surface
+        std::string description; // `description`: Gran Turismo mode's course page
+        float height = 0;        // `height`: its height difference in metres
+        // `[pictures] photo, logo, map, thumb`: PNG files of the mod, by their path from its folder (host paths; empty: none).
+        std::string photo, logo, map, thumb;
+        bool loaded() const { return id != 0; }
     };
     const std::vector<ModCourse>& mod_courses();
+    // A loaded mod course by its label; null for a course of the disc.
+    const ModCourse* mod_course(std::string_view label);
     // A course's weather: a loaded mod course's [weather], none for the disc's courses.
     gt3r::course::CourseWeather course_weather(const std::string& label);
 

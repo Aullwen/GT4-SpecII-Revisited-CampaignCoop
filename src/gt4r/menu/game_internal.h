@@ -8,6 +8,7 @@
 #include "gt4r/formats/db/car_parts.h"
 #include "gt4r/formats/db/mod_car_kits.h"
 #include "gt4r/formats/db/specdb.h"
+#include "gt4r/menu/course_art.h"
 #include "gt4r/menu/program_tables.h"
 #include "gt4r/menu/prologue_license.h"
 #include "gt4r/menu/runtime_internal.h"
@@ -37,6 +38,8 @@ constexpr u32 kCarTable = 0, kWheelTable = 29, kWingTable = 30, kCourseTable = 0
 struct Database {
     Runtime* rt = nullptr;
     std::unique_ptr<db::SpecDb> db;
+    std::unique_ptr<CourseArt> course_art; // the mod courses' pictures, over db
+    std::map<std::string, float> course_lengths; // course_road_length's
     std::string language = "american"; // its name tables' (the menus' language, or "american" when the disc has none in it)
     std::string asked_language;        // the menus' language the database was opened for
     bool tried = false;
@@ -346,6 +349,12 @@ void add_mod_makers_to_menus(GameNatives& n);
 // The mods' events (formats/db/mod_events.h) onto Gran Turismo mode's league lists (EventData) once the script that made them
 // has run, their titles into the runtime's text "EventName" (mod_event_lists.cpp).
 void add_mod_events_to_lists(GameNatives& n, const std::shared_ptr<script::Module>& into);
+// The mods' courses onto Arcade's course pages and Gran Turismo mode's course halls once a script file run made their lists, and
+// their names and descriptions into the runtime's texts (mod_course_lists.cpp). `name`: as the menus' fonts can show it.
+void add_mod_courses_to_lists(GameNatives& n, const std::shared_ptr<script::Module>& into);
+void add_mod_course_texts(Runtime& rt, const db::SpecDb::ModCourse& course, const std::string& name);
+// The length of a course's road, metres; 0 without one. Read once a course (game_race.cpp).
+float course_road_length(Runtime& rt, const std::string& label);
 // The mods' wheels for sale (formats/db/mod_wheels.h) onto the wheel shop's lists (GTmodeProject's WheelData) once a script
 // file run made them, and their names into the runtime's text "WheelName" (mod_wheel_lists.cpp).
 void add_mod_wheels_to_lists(GameNatives& n, const std::shared_ptr<script::Module>& into);

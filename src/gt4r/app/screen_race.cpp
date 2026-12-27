@@ -9618,6 +9618,8 @@ private:
             if (const auto l = setup_.options.find("language"); l != setup_.options.end())
                 if (const std::string* code = std::get_if<std::string>(&l->second)) hud_->set_language(app, *code);
             if (const std::optional<Bytes> logo = app.vfs()->read("piece/crs_logo/" + setup_.course + ".img")) hud_->set_course_logo(*logo);
+            else if (menu::CourseArt* art = app.course_art())
+                if (const auto own = art->picture(menu::CoursePicture::Logo, setup_.course)) hud_->set_course_logo(*own);
             // The replay card's tires and race name: the race's mode by its name in the race's words and its number (RaceDisplay::vf45
             // 0x39C838 with the race's vf97: RaceBase's 0x38A328 the name of vf95's mode, the race's +0xD68 its class sets: Arcade's
             // 1, the free run's 11, the free practice's 12, RaceGTmode's 13 (an event's race, the photo drive), the championship's

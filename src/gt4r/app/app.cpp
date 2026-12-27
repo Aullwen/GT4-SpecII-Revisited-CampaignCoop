@@ -592,7 +592,7 @@ std::string App::open_disc(const std::string& path) {
     sound_.reset();
     gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();
-    db_.reset(), db_tried_ = false;
+    course_art_.reset(), db_.reset(), db_tried_ = false;
     disc_ = std::move(disc);
     disc_->prepare_program(); // (on a thread: the menus and the races read its tables)
     vfs_ = std::make_unique<gt3r::Vfs>(&disc_->volume());
@@ -652,6 +652,13 @@ db::SpecDb* App::db() {
         }
     }
     return db_.get();
+}
+
+menu::CourseArt* App::course_art() {
+    db::SpecDb* d = db();
+    if (!d) return nullptr;
+    if (!course_art_) course_art_ = std::make_unique<menu::CourseArt>(*d, [vfs = vfs_.get()](const std::string& path) { return vfs->read(path); });
+    return course_art_.get();
 }
 
 void App::save_config() {
@@ -1284,7 +1291,7 @@ void App::shutdown() {
     sound_.reset();
     audio_.reset();
     race::set_livery_chips(nullptr); // (its thread)
-    db_.reset();
+    course_art_.reset(), db_.reset();
     gt3r::texture_pack::set_pack(nullptr);
     gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();

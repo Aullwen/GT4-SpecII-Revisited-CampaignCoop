@@ -315,10 +315,7 @@ bool resumed_championship_field(Runtime& rt, RaceRequest& q) {
     return true;
 }
 
-namespace {
-
-// The length of a course's road, metres; 0 without one.
-float road_length(Runtime& rt, const std::string& label) {
+static float read_road_length(Runtime& rt, const std::string& label) {
     try {
         const std::optional<Bytes> data = rt.reader()("crs/" + label);
         if (!data || !course::CourseFile::looks_like_course(*data)) return 0;
@@ -329,6 +326,16 @@ float road_length(Runtime& rt, const std::string& label) {
         return 0;
     }
 }
+
+float course_road_length(Runtime& rt, const std::string& label) {
+    const std::shared_ptr<GameNatives> n = natives_of(rt);
+    if (!n) return read_road_length(rt, label);
+    std::map<std::string, float>& known = n->db().course_lengths;
+    const auto it = known.find(label);
+    return it != known.end() ? it->second : known[label] = read_road_length(rt, label);
+}
+
+namespace {
 
 // A mod course's entry in the scripts' CourseData, an object of their own class. A label "r_..." is looked up without it
 // (a disc's reverse course has its forward course's entry).
@@ -342,7 +349,7 @@ void add_course_info(Runtime& rt, const std::string& label) {
     const auto set = [&](const char* name, const script::Value& v) {
         if (const std::shared_ptr<script::Reference> m = vm.member(info, name)) m->set(vm, v);
     };
-    set("code", script::Value::string(key)), set("length", script::Value::number(road_length(rt, label))), set("height", script::Value::number(0));
+    set("code", script::Value::string(key)), set("length", script::Value::number(course_road_length(rt, label))), set("height", script::Value::number(0));
     for (const char* flag : {"has_reverse", "can_splitbattle", "can_arcade"}) set(flag, script::Value::integer(0));
     courses->define(key, info);
 }

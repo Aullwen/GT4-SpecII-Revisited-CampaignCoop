@@ -560,7 +560,7 @@ void App::rescan_mods() {
     pcsx2_relister_.start(*vfs_);
     use_texture_packs();
     sound_.reset(); // (its banks are read again, as the database is)
-    db_.reset(), db_tried_ = false;
+    course_art_.reset(), db_.reset(), db_tried_ = false;
     ++mods_generation_;
 }
 
@@ -575,7 +575,7 @@ void App::set_mod_enabled(const std::string& id, bool on) {
     apply_mod_shaders();
     use_texture_packs();
     sound_.reset(); // (its banks are read again, as the database is)
-    db_.reset(), db_tried_ = false;
+    course_art_.reset(), db_.reset(), db_tried_ = false;
     ++mods_generation_;
 }
 

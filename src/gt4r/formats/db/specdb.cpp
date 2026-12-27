@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdlib>
 #include <cstring>
 
 namespace gt4r::db {
@@ -677,6 +678,33 @@ bool SpecDb::car_wheels(const std::string& car_label, WheelLayout& out) {
     return out.wheelbase > 0;
 }
 
+// How the game's course pages show a mod course: [course] category, description, height; [pictures]. A wrong value is
+// logged and left out: the course is raced all the same.
+static void read_course_display(const gt3r::IniDocument& ini, SpecDb::ModCourse& c) {
+    const auto warn = [&c](const std::string& what) { LOG_WARN("Mod course %s (%s): %s", c.label.c_str(), c.mod.c_str(), what.c_str()); };
+    if (const std::optional<std::string> v = ini.get("course", "category"); v && !v->empty()) {
+        const std::string k = gt3r::to_lower(*v);
+        if (k == "circuit" || k == "city" || k == "road" || k == "dirt") c.category = k;
+        else warn("category: circuit, city, road or dirt, not '" + *v + "'");
+    }
+    c.description = ini.get("course", "description").value_or("");
+    if (const std::optional<std::string> v = ini.get("course", "height"); v && !v->empty()) {
+        char* end = nullptr;
+        const float m = std::strtof(v->c_str(), &end);
+        if (*end == '\0' && m >= 0 && m < 10000) c.height = m;
+        else warn("height: metres, not '" + *v + "'");
+    }
+    const std::string folder = c.file.substr(0, c.file.size() - c.label.size() - 4 - std::string_view("courses/").size());
+    const std::pair<const char*, std::string*> pictures[] = {{"photo", &c.photo}, {"logo", &c.logo}, {"map", &c.map}, {"thumb", &c.thumb}};
+    for (const auto& [key, to] : pictures) {
+        const std::string v = ini.get("pictures", key).value_or("");
+        if (v.empty()) continue;
+        if (v[0] == '/' || v.find("..") != std::string::npos || v.find_first_of(":\\") != std::string::npos || !gt3r::to_lower(v).ends_with(".png"))
+            warn(std::string("[pictures] ") + key + ": a PNG file of the mod, not '" + v + "'");
+        else *to = folder + v;
+    }
+}
+
 void SpecDb::read_mod_courses(std::string_view list) {
     mod_courses_.clear(), mod_course_rows_.clear();
     std::optional<Labels> disc_labels;
@@ -713,6 +741,7 @@ void SpecDb::read_mod_courses(std::string_view list) {
             if (disc_labels->id(c.label)) throw FormatError("the disc has a course " + c.label);
             if (!taken.insert(c.label).second) throw FormatError("a mod of higher priority has a course " + c.label);
             c.weather = gt3r::course::course_weather(*ini);
+            read_course_display(*ini, c);
             // The row: its base's (a disc course by its label), else Tsukuba's: a paved circuit with a rolling start, fuel and B-spec.
             const std::optional<u32> circuit = disc_labels->id("tsukuba");
             ByteSpan row = circuit ? disc_rows->row(*circuit) : disc_rows->row_at(0);
@@ -720,7 +749,7 @@ void SpecDb::read_mod_courses(std::string_view list) {
             if (const std::optional<std::string> base = ini->get("course", "base"); base && !gt3r::course::recipe_value_is_file(*base)) {
                 const std::optional<u32> id = disc_labels->id(*base);
                 if (!id) throw FormatError("base: there is no course '" + *base + "'");
-                row = disc_rows->row(*id), has_base = true;
+                row = disc_rows->row(*id), has_base = true, c.base = *base;
             }
             Bytes r(row.begin(), row.end());
             const std::optional<u8> surface = course::mod_course_surface(*ini, has_base && r.size() > 0x10 ? std::optional<u8>(r[0x10]) : std::nullopt);
@@ -734,6 +763,7 @@ void SpecDb::read_mod_courses(std::string_view list) {
                     r[0x11] = u8(cars);
                 } else if (!has_base) r[0x11] = 6;
             }
+            if (r.size() > 0x11) c.surface = r[0x10], c.cars = r[0x11];
             // (from the label, as a mod car's: a recording keeps its course by this number, whatever mods come and go)
             c.id = mod_row_id(c.label, "COURSE", 0);
             while (!ids.insert(c.id).second) c.id = 0x40000000u | ((c.id + 1) & 0x3FFFFFFFu);
@@ -761,10 +791,15 @@ const std::vector<SpecDb::ModCourse>& SpecDb::mod_courses() {
     return mod_courses_;
 }
 
-gt3r::course::CourseWeather SpecDb::course_weather(const std::string& label) {
+const SpecDb::ModCourse* SpecDb::mod_course(std::string_view label) {
     for (const ModCourse& c : mod_courses())
-        if (c.id && c.label == label) return c.weather;
-    return {};
+        if (c.id && c.label == label) return &c;
+    return nullptr;
+}
+
+gt3r::course::CourseWeather SpecDb::course_weather(const std::string& label) {
+    const ModCourse* c = mod_course(label);
+    return c ? c->weather : gt3r::course::CourseWeather{};
 }
 
 std::vector<CourseEntry> SpecDb::courses() {
