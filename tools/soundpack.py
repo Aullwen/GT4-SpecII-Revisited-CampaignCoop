@@ -241,7 +241,7 @@ def cmd_bank(a):
         die(f"no folder {src}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(build_bank(src, a.volume, a.fade))
-    print(f"{out}\nIn the car's .ini, with the path from the mod's folder:\n\n[sounds]\nexhaust = sounds/{out.name}")
+    print(f"{out}\nIn the car's .ini, with the path from the mod's folder:\n\n[sounds]\nengine = sounds/{out.name}      (or exhaust = ...)")
 
 
 def cmd_preview(a):

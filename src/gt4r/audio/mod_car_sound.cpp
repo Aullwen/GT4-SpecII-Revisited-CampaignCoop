@@ -35,6 +35,7 @@ ModCarSoundFiles mod_car_sound_files(const db::ModCarDef& d, int muffler) {
     f.turbo = d.file_path(d.sounds.turbo);
     f.blow_off = d.file_path(d.sounds.blow_off);
     f.gear_whine = d.file_path(d.sounds.gear_whine);
+    for (size_t i = 0; i < 2; ++i) f.backfire[i] = d.file_path(d.sounds.backfire[i].empty() ? d.sounds.backfire[1 - i] : d.sounds.backfire[i]);
     return f;
 }
 

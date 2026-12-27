@@ -130,10 +130,11 @@ struct ModCarDef {
 
     // [sounds] the car's own sounds in place of its engine number's and the game's (files from the mod's folder): the engine's
     // and the exhaust's banks ("ENGN", tools/soundpack.py), the exhaust's by the muffler fitted (sports, semi-racing, racing),
-    // and the turbo's whistle, the blow-off valve and the gears' whine (audio/mod_car_sound.h).
+    // the turbo's whistle, the blow-off valve, the gears' whine and the exhaust's pops (audio/mod_car_sound.h).
     struct Sounds {
         std::string engine, exhaust, turbo, blow_off, gear_whine;
         std::array<std::string, 3> exhaust_by;
+        std::array<std::string, 2> backfire; // (a pop is one of the two by chance; one alone is both)
         std::vector<const std::string*> files() const; // those named, each once
         bool any() const { return !files().empty(); }
     };

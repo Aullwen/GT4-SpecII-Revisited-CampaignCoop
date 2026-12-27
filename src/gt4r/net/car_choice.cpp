@@ -1,5 +1,6 @@
 #include "gt4r/net/car_choice.h"
 
+#include "gt4r/formats/db/mod_car_parts.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/convert.h"
 #include "gt4r/sim/race_tires.h"

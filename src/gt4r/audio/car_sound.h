@@ -294,7 +294,7 @@ private:
     float heart_phase_ = 0; // the heartbeat's phase (car + 0x788 for a car of category 3)
 
     Effect turbine_fx_, whine_fx_, cabin_fx_[2], nitrous_fx_, blow_off_fx_, landing_fx_, backfire_fx_[2], clash_fx_[3], heartbeat_fx_;
-    Effect own_turbine_, own_whine_, own_blow_off_; // a mod car's, in place of the disc's
+    Effect own_turbine_, own_whine_, own_blow_off_, own_backfire_[2]; // a mod car's, in place of the disc's
     std::array<Effect, kWheelNotes> wheel_fx_{};
     Loop turbine_, whine_, cabin_[2], nitrous_; // (the cabin's: a pair in Spec II, else the first alone)
     gt3r::SurroundCue cue_[3], wheel_cue_[4]; // the engine's, the body's, the exhaust's places; each wheel's

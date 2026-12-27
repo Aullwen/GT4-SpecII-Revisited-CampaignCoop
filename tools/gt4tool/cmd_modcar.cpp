@@ -53,7 +53,8 @@ int sounds(const db::ModCarDef& d) {
     int bad = 0;
     const std::pair<const char*, const std::string*> files[] = {{"engine", &d.sounds.engine}, {"exhaust", &d.sounds.exhaust},
         {"exhaust_1", &d.sounds.exhaust_by[0]}, {"exhaust_2", &d.sounds.exhaust_by[1]}, {"exhaust_3", &d.sounds.exhaust_by[2]},
-        {"turbo", &d.sounds.turbo}, {"blow_off", &d.sounds.blow_off}, {"gear_whine", &d.sounds.gear_whine}};
+        {"turbo", &d.sounds.turbo}, {"blow_off", &d.sounds.blow_off}, {"gear_whine", &d.sounds.gear_whine},
+        {"backfire", &d.sounds.backfire[0]}, {"backfire_2", &d.sounds.backfire[1]}};
     for (const auto& [key, file] : files) {
         if (file->empty()) continue;
         std::string why = "plays";

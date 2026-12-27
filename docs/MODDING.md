@@ -123,8 +123,8 @@ down with the revs and crossfades between neighbours ([formats/sound.md](formats
 Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
 them in `sound/`.
 
-**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file: its engine, exhaust, turbo, blow-off valve and gears,
-all inside the car's mod. The rest of this section is about the game's own numbered banks and shared effects.
+**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file: its engine, exhaust, turbo, blow-off valve, gears
+and backfire, all inside the car's mod. The rest of this section is about the game's own numbered banks and shared effects.
 
 **A numbered sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
 
@@ -354,13 +354,17 @@ exhaust_3 = sounds/exhaust_race.engn ; optional: with the sports (_1), semi-raci
 turbo = sounds/whistle.wav           ; the turbo's whistle, a loop
 blow_off = sounds/bov.wav            ; the blow-off valve, played once
 gear_whine = sounds/straight_cut.wav ; the gears' whine, a loop
+backfire = sounds/pop.wav            ; the exhaust's pop (backfire), played once
+backfire_2 = sounds/pop2.wav         ; optional: a second pop; each time the game plays one of the two by chance
 ```
 
-- `turbo`, `blow_off` and `gear_whine` are WAV, FLAC, Ogg or MP3 files of up to 20 seconds and 8 MB. The game changes the
+- `turbo`, `blow_off`, `gear_whine` and `backfire` are WAV, FLAC, Ogg or MP3 files of up to 20 seconds and 8 MB. The game changes the
   whistle's and the whine's pitch with the turbo and the speed; record or cut them so that the end runs into the start.
 - `engine` and `exhaust` are banks made from WAV loops, each file named by its revs ([Sound packs](#sound-packs)):
   `python3 tools/soundpack.py bank my_sound/exhaust mods/my_mod/sounds/exhaust.engn --fade 40`
 - The whistle and the valve need a turbo: the donor's, or one in `[parts] stock`. `gear_whine` makes any gearbox whine.
+- The pop is heard when the exhaust spits a flame. How often that happens is the game's own rule (more power and a
+  turbo make it likelier, a weak car never does it); `backfire` changes the sound only.
 - On Spec II your own car's whistle and valve are heard from the in-car views only: the disc's mix has them at 0 in the chase view.
 - `[sounds]` wins over `[powertrain] sound_id`. A file that is missing or cannot be read gives a warning and the usual sound.
 

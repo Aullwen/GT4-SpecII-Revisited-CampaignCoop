@@ -49,7 +49,7 @@ std::vector<std::string> named_files(const db::ModCarDef& d) {
 bool sound_file(const db::ModCarDef& d, const std::string& path, bool& bank) {
     const db::ModCarDef::Sounds& s = d.sounds;
     bank = path == s.engine || path == s.exhaust || std::find(s.exhaust_by.begin(), s.exhaust_by.end(), path) != s.exhaust_by.end();
-    return bank || path == s.turbo || path == s.blow_off || path == s.gear_whine;
+    return bank || path == s.turbo || path == s.blow_off || path == s.gear_whine || path == s.backfire[0] || path == s.backfire[1];
 }
 
 // A car file's tire pictures, both axles' and each axle's own, still and turning.
@@ -182,8 +182,8 @@ std::optional<Bytes> build_package(db::SpecDb& db, const std::string& label, std
 
 std::optional<gt3r::game::ModPackage> parse_package(ByteSpan blob, std::string* error) {
     // GT3PKG1. GT4's six body keys, three dealer pictures, six tire pictures (both axles' and each axle's own, still and
-    // turning), eight sounds and car file can exceed the shared engine reader's limit. The wire format and byte limits are the same.
-    constexpr size_t kMaxFiles = 1 + 6 + 3 + 6 + 8;
+    // turning), ten sounds and car file can exceed the shared engine reader's limit. The wire format and byte limits are the same.
+    constexpr size_t kMaxFiles = 1 + 6 + 3 + 6 + 10;
     auto bad = [&](const std::string& why) -> std::optional<gt3r::game::ModPackage> {
         fail(error, "package: " + why);
         return std::nullopt;

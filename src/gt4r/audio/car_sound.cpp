@@ -321,6 +321,7 @@ void CarSound::load_banks() {
     own_turbine_ = own_effect(files_.own.turbo, true);
     own_whine_ = own_effect(files_.own.gear_whine, true);
     own_blow_off_ = own_effect(files_.own.blow_off, false);
+    for (size_t i = 0; i < 2; ++i) own_backfire_[i] = own_effect(files_.own.backfire[i], false);
     resolved_ = false;
     engine_level_ = exhaust_level_ = 0;
     if (!wind_tried_) {
@@ -360,6 +361,8 @@ void CarSound::resolve() {
     if (own_turbine_) turbine_fx_ = own_turbine_;
     if (own_whine_) whine_fx_ = own_whine_;
     if (own_blow_off_) blow_off_fx_ = own_blow_off_;
+    for (size_t i = 0; i < 2; ++i)
+        if (own_backfire_[i]) backfire_fx_[i] = own_backfire_[i];
 }
 
 float CarSound::ease(Loop& loop, float level) {

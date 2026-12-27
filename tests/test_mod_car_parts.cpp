@@ -186,6 +186,12 @@ TEST(mod_car_sounds_file) {
     CHECK(audio::mod_car_sound_files(d, 2).exhaust == "/mods/pack/sounds/a.engn");
     CHECK(audio::mod_car_sound_files(d, 3).exhaust == "/mods/pack/sounds/b.engn");
     CHECK(audio::mod_car_sound_files(d, 3).turbo == "/mods/pack/sounds/t.wav");
+    // The exhaust's pops: one of two by chance, one alone for both.
+    CHECK(audio::mod_car_sound_files(d, 0).backfire[0].empty());
+    d.sounds.backfire = read("[sounds]\nbackfire = sounds/p.wav\n").def.sounds.backfire;
+    CHECK(audio::mod_car_sound_files(d, 0).backfire[0] == "/mods/pack/sounds/p.wav" && audio::mod_car_sound_files(d, 0).backfire[1] == "/mods/pack/sounds/p.wav");
+    d.sounds.backfire = read("[sounds]\nbackfire = sounds/p.wav\nbackfire_2 = sounds/q.wav\n").def.sounds.backfire;
+    CHECK(audio::mod_car_sound_files(d, 0).backfire[1] == "/mods/pack/sounds/q.wav");
     d.sounds.turbo = "../../other.wav"; // (nothing outside the mod)
     CHECK(audio::mod_car_sound_files(d, 0).turbo.empty());
 }

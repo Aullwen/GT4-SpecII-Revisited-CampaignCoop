@@ -93,6 +93,7 @@ struct CourseEntry {
 
 // The database of a disc: its tables, labels and string pools, read as they are asked for.
 class ModCars;
+struct ModCarExtraParts; // mod_car_parts.h
 class ModMakers;
 class ModWheels;
 class ModEvents;

@@ -413,7 +413,7 @@ final_drive = 4.1            ; and reverse
 [parts]                      ; the parts it comes with, and what the tune shop sells (MODDING.md "[parts]")
 stock = muf_racing
 shop = all
-[sounds]                     ; its own engine, exhaust, turbo, blow_off, gear_whine (MODDING.md "[sounds]")
+[sounds]                     ; its own engine, exhaust, turbo, blow_off, gear_whine, backfire (MODDING.md "[sounds]")
 blow_off = sounds/bov.wav
 [tires]
 front = 225/40R18            ; rear = ..., or size = ... for both; width and aspect in fives
