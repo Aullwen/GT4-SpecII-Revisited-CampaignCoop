@@ -225,6 +225,29 @@ TEST(disc_mod_course_places) {
             CHECK(listed(vm, at + "CourseEvents", "own_ring") == 1 && listed(vm, at + "CourseEvents", "r_own_ring") == 1 && listed(vm, at + "CourseEvents", "autumn_too") == 1);
         }
 
+        // Valencia on a Spec II disc, whose Gran Turismo mode leaves it out: once in each list, the mods' after it, not in the
+        // completion's; with a logo, a photo and a map for its page. Without mods too.
+        if (d->volume().find("crs/tt_valencia")) {
+            Flow arcade(*d, "US", {}, true), gt(*d, "US", {}, true), modded(*d, "US", {}, true, {}, {}, read);
+            arcade.rt->start_project("arcade"), gt.rt->start_project("gtmode"), modded.rt->start_project("gtmode");
+            const std::string at = "GTmodeProject::EventData::";
+            if (gt.rt->vm().lookup("GTmodeProject::CourseData::tt_valencia").kind != script::Kind::Nil) {
+                CHECK(listed(arcade.rt->vm(), "ArcadeProject::CourseData::real_crslist", "tt_valencia") == 1);
+                CHECK(listed(arcade.rt->vm(), "ArcadeProject::CourseData::all_crslist", "tt_valencia") == 0);
+                for (Flow* f : {&gt, &modded}) {
+                    script::Vm& vm = f->rt->vm();
+                    CHECK(listed(vm, at + "RealCircuitList", "tt_valencia") == 1 && listed(vm, at + "CourseEvents", "tt_valencia") == 1);
+                }
+                const script::Value hall = gt.rt->vm().lookup(at + "RealCircuitList");
+                CHECK(hall.items() && hall.items()->back().items()->front().as_string() == "tt_valencia");
+                db::SpecDb disc_db(read, [&vfs](const std::string& dir) { return vfs.list_dir(dir); }, "american");
+                menu::CourseArt pictures(disc_db, read);
+                for (const menu::CoursePicture kind : {menu::CoursePicture::Logo, menu::CoursePicture::Wide, menu::CoursePicture::MapLarge})
+                    CHECK(pictures.picture(kind, "tt_valencia"));
+                CHECK(!pictures.picture(menu::CoursePicture::Mini, "tt_valencia") && !pictures.is_mod_course("tt_valencia"));
+            }
+        }
+
         // Pictures: the mod's own, made ones for what it lacks (a path out of the mod is left out), the forward course's.
         db::SpecDb db(read, [&vfs](const std::string& dir) { return vfs.list_dir(dir); }, "american");
         CHECK(db.mod_course("own_ring") && db.mod_course("own_ring")->logo.empty());

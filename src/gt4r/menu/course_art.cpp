@@ -205,10 +205,11 @@ std::shared_ptr<const Image> CourseArt::picture(CoursePicture kind, const std::s
         it->second.used = ++clock_;
         return it->second.image;
     }
-    if (!db_.mod_course(label)) return nullptr;
+    const bool mod = db_.mod_course(label) != nullptr;
+    if (!mod && (label != kLeftOutCourse || (kind != CoursePicture::Logo && kind != CoursePicture::Wide && kind != CoursePicture::MapLarge))) return nullptr;
     std::shared_ptr<const Image> made;
     try {
-        if (Image i = make(kind, label); has(i)) made = std::make_shared<const Image>(std::move(i));
+        if (Image i = mod ? make(kind, label) : left_out(kind); has(i)) made = std::make_shared<const Image>(std::move(i));
     } catch (const std::exception& e) {
         LOG_WARN("Course picture of %s: %s", label.c_str(), e.what());
     }
@@ -290,6 +291,27 @@ Image CourseArt::photo(const std::string& label) {
         lay_over(out, s, int(kPhotoW - 360) / 2, int(kPhotoH - 170) / 2);
     }
     return out;
+}
+
+Image CourseArt::left_out(CoursePicture kind) {
+    const std::string label = kLeftOutCourse;
+    if (kind == CoursePicture::Wide) {
+        const Image middle = picture_middle(still(label), 580, 180);
+        return has(middle) ? shown_at(middle, 580, 180) : Image{};
+    }
+    if (kind == CoursePicture::MapLarge) {
+        const std::optional<Bytes> file = read_("crs/" + label);
+        if (!file) return {};
+        const race::CourseMap m = race::CourseMap::parse(course::CourseFile::parse(*file).section(*file, course::kSlotMiniMap));
+        return has(m.image) ? centred(m.image, 400, 300, 2.0f, 2) : Image{};
+    }
+    const std::optional<Bytes> file = read_("piece/crs_logo/" + label + ".img");
+    if (!file || !gt3r::Tex1::is_tex1(*file)) return {};
+    const gt3r::Tex1 set = gt3r::Tex1::parse(*file);
+    if (set.textures.empty()) return {};
+    gt3r::GsMemory gs;
+    set.upload(*file, gs);
+    return set.decode(gs, 0);
 }
 
 Image CourseArt::make(CoursePicture kind, const std::string& label) {

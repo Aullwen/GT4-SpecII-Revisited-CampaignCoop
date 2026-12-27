@@ -25,6 +25,10 @@ class SpecDb;
 
 namespace gt4r::menu {
 
+// Spec II's Valencia: a course of the disc that Gran Turismo mode leaves out, so that its pages have no pictures of it
+// (mod_course_lists.cpp adds it to the World Circuits).
+inline constexpr const char* kLeftOutCourse = "tt_valencia";
+
 enum class CoursePicture {
     Logo,     // piece/crs_logo: 170 x 60 at most, its own shape
     Mini,     // piece/crs_mini: 88 x 44
@@ -50,6 +54,7 @@ public:
 
     // A loaded mod course's picture; null for any other course. Kept: the pointer holds until the picture is asked for
     // kKept other pictures later. Its layout size is the size the disc's pictures of that kind have, its pixels may be more.
+    // Of kLeftOutCourse, the pictures its page's packs lack: the disc's own logo and photo, and the map of its course file.
     std::shared_ptr<const gt3r::Tex1::Image> picture(CoursePicture kind, const std::string& label);
     // The same by a path (course_picture_path); null for any other path.
     std::shared_ptr<const gt3r::Tex1::Image> picture(std::string_view path);
@@ -62,6 +67,7 @@ public:
 private:
     static constexpr size_t kKept = 48;
     gt3r::Tex1::Image make(CoursePicture kind, const std::string& label);
+    gt3r::Tex1::Image left_out(CoursePicture kind);
     gt3r::Tex1::Image photo(const std::string& label);
     gt3r::Tex1::Image map(const std::string& label);
     gt3r::Tex1::Image still(const std::string& disc_label);

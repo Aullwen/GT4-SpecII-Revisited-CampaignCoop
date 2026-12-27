@@ -9,6 +9,7 @@
 //
 // CourseData's all_crslist is left as it is: the game's completion and its record pages count its courses.
 
+#include "gt4r/menu/course_art.h"
 #include "gt4r/menu/game_internal.h"
 #include "gt4r/menu/runtime_internal.h"
 
@@ -82,12 +83,39 @@ std::string cut_name(const std::string& s, size_t n) {
     return out;
 }
 
+// Spec II's Valencia (kLeftOutCourse): its scripts know the course and Arcade lists it with the circuits, but Gran Turismo
+// mode's hall and its offers have it commented out. Where a list lacks it, it joins the end of the circuits, before the mods'.
+// Its offers are those of the authors' own line, which are Suzuka West's: practice, event synthesizer, photo drive.
+void add_left_out_courses(GameNatives& n) {
+    const std::string label = kLeftOutCourse;
+    script::Vm& vm = n.rt.vm();
+    for (const char* project : {"ArcadeProject", "GTmodeProject"}) {
+        const std::string name = project;
+        const std::shared_ptr<Module> courses = vm.lookup(name + "::CourseData").as<Module>();
+        const std::shared_ptr<script::Variable> entry = courses ? courses->find(label) : nullptr;
+        if (!entry || !n.rt.reader()("crs/" + label)) continue; // (another disc's scripts, or no such course on it)
+        if (std::vector<Value>* arcade = list_of(courses, "real_crslist"); arcade && !lists(vm, arcade, label)) arcade->push_back(entry->value);
+        const std::shared_ptr<Module> events = vm.lookup(name + "::EventData").as<Module>();
+        std::vector<Value>*hall = list_of(events, "RealCircuitList"), *offers = list_of(events, "CourseEvents");
+        if (!hall || !offers) continue;
+        if (!lists(vm, offers, label)) {
+            const auto model = std::find_if(offers->begin(), offers->end(), [&](const Value& v) { return code_of(vm, v) == "suzuka_west"; });
+            if (model == offers->end()) continue;
+            std::vector<Value> offer = *model->items();
+            offer[0] = Value::string(label);
+            offers->push_back(Value::array(std::move(offer)));
+        }
+        if (!lists(vm, hall, label)) hall->push_back(Value::array({Value::string(label), Value{}}));
+    }
+}
+
 } // namespace
 
 void add_mod_courses_to_lists(GameNatives& n, const std::shared_ptr<Module>&) {
     Database& d = n.db();
-    if (!d.db || d.db->prologue() || d.db->mod_courses().empty()) return;
+    if (!d.db || d.db->prologue()) return;
     script::Vm& vm = n.rt.vm();
+    add_left_out_courses(n);
     for (const char* project : {"ArcadeProject", "GTmodeProject", "FreeRunProject"}) {
         const std::string name = project;
         const std::shared_ptr<Module> courses = vm.lookup(name + "::CourseData").as<Module>();

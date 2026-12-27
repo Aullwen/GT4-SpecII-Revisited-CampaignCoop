@@ -86,6 +86,9 @@ Finish any suspended race before you update: a suspended race only resumes in th
 - **Smoke from the exhaust,** such as a diesel's black smoke. Mod makers choose the color, thickness, size and how much there is at idle
 - Smoke can follow the revs, for example none at low revs and full smoke from 3,400 rpm
 
+### Valencia in GT Mode
+- **GT Mode's World Circuits now have Valencia** (Circuit Ricardo Tormo), after Sarthe II, for practice, photo drive and the event synthesizer. Arcade and online already had it
+
 ### Mod courses in more places
 - **Mod courses are on Arcade's course pages and in GT Mode's course halls**, beside the game's own, for races, practice, free run and photo drive. Before, only Quick race and the Event creator had them
 - **Mod courses online:** the host can choose one in the lobby. Courses under 32 MB are sent to players who do not have them, before the race. Larger ones must be downloaded beforehand, and the lobby says who still needs them
