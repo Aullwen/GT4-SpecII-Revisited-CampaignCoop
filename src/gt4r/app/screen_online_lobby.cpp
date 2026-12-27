@@ -2810,6 +2810,10 @@ private:
         v.list("quick", {std::move(quick)});
 
         const std::string wait = rv::relay_wait_text(ns.relay_wait());
+        // The host: whose copy lacks the mod course, or is getting it.
+        std::string lacking;
+        for (int i = 1; host && i < l.count() && lacking.empty(); ++i)
+            if (const std::string why = l.course_problem(i); !why.empty()) lacking = l.name(i) + ": " + why;
         n["host"] = host, n["ready"] = my_ready();
         t["ready_label"] = my_ready() ? "Ready!" : "Ready";
         t["ready_tip"] = my_ready() ? "Not ready after all." : "Say you are ready to race.   Start does it from anywhere here.";
@@ -2817,7 +2821,7 @@ private:
         t["start_label"] = wait.empty() ? "Start" : "Cancel";
         t["start_tip"] = !wait.empty() ? wait + ": it starts by itself." : everyone_ready() ? "Everyone is ready: start the race." : "Waiting for players.";
         t["note"] = !ns.joined() ? "Connecting..." : !not_here.empty() ? not_here : !problem.empty() ? "Your car: " + problem
-                    : !wait.empty() ? wait : host ? (everyone_ready() ? "Everyone is ready" : "Waiting for players") : my_ready() ? "Waiting for the host to start" : "";
+                    : !lacking.empty() ? lacking : !wait.empty() ? wait : host ? (everyone_ready() ? "Everyone is ready" : "Waiting for players") : my_ready() ? "Waiting for the host to start" : "";
     }
 
     void face_rules(menu::LobbyView& v) {

@@ -328,7 +328,7 @@ Image CourseArt::make(CoursePicture kind, const std::string& label) {
         if (!has(logo))
             if (const db::SpecDb::ModCourse* f = forward_of(db_, label)) logo = own_png(f->logo);
         if (!has(logo))
-            for (const char* path : {"font/menu.fnt", "font/system.fnt"}) {
+            for (const char* path : {"font/system.fnt", "font/menu.fnt"}) { // (hb_24 is in the first; menu.fnt has tr_30, with serifs)
                 const std::optional<Bytes> font = read_(path);
                 if (font) logo = name_picture(*font, c->name);
                 if (font && !has(logo)) logo = name_picture(*font, c->label);
