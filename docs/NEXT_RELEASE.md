@@ -87,7 +87,7 @@ Finish any suspended race before you update: a suspended race only resumes in th
 - Smoke can follow the revs, for example none at low revs and full smoke from 3,400 rpm
 
 ### Valencia in GT Mode
-- **GT Mode's World Circuits now have Valencia** (Circuit Ricardo Tormo), after Sarthe II, for practice, photo drive and the event synthesizer. Arcade and online already had it
+- **GT Mode's World Circuits now have Valencia** (Circuit Ricardo Tormo), after Sarthe II, for practice, photo drive and the event synthesizer. It is also in the Event creator and Quick race. Arcade and online already had it
 
 ### Mod courses in more places
 - **Mod courses are on Arcade's course pages and in GT Mode's course halls**, beside the game's own, for races, practice, free run and photo drive. Before, only Quick race and the Event creator had them

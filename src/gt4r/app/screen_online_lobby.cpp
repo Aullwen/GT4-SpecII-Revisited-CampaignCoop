@@ -21,6 +21,7 @@
 #include "base/config.h"
 #include "base/log.h"
 #include "gt4r/audio/app_sound.h"
+#include "gt4r/menu/course_art.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/game_network.h"
 #include "gt4r/menu/runtime.h"
@@ -232,13 +233,14 @@ private:
             editor.start(menu::GameState{});
             for (const menu::SaveEditor::Course& c : editor.courses())
                 // (ss_*: Photo Travel's locations, scenery for photos with no race line: not online courses)
-                if (c.label.rfind("ss_", 0) != 0 && seen.insert(c.label).second && vfs->exists("crs/" + c.label))
+                // (Valencia: below, under the name players know it by here)
+                if (c.label.rfind("ss_", 0) != 0 && c.label != menu::kLeftOutCourse && seen.insert(c.label).second && vfs->exists("crs/" + c.label))
                     courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
         } catch (const std::exception& e) {
             LOG_WARN("Online: the courses: %s", e.what());
         }
-        // Courses with a course file that the disc's lists leave out: Valencia (Tourist Trophy's
-        // course; Spec II's arcade list has it commented out). The course travels by label, so a
+        // Courses with a course file that the disc's own hall lists leave out: Valencia (Tourist Trophy's
+        // course; menu/mod_course_lists.cpp adds it to them). The course travels by label, so a
         // build without this line still races it when the host picks it.
         // Placed after the course it follows in Spec II's own list (course_define.ad: sarthe, sarthe_old,
         // tt_valencia), else last; named so a search or the A-Z sort finds it under V.
@@ -246,7 +248,7 @@ private:
             const char *label, *name, *after;
         };
         static constexpr Extra kExtraCourses[] = {
-            {"tt_valencia", "Valencia (Ricardo Tormo)", "sarthe_old"},
+            {menu::kLeftOutCourse, "Valencia (Ricardo Tormo)", "sarthe_old"},
         };
         for (const Extra& x : kExtraCourses) {
             if (!seen.insert(x.label).second || !app.vfs() || !app.vfs()->exists(std::string("crs/") + x.label)) continue;
