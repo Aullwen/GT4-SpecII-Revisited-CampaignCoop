@@ -12,7 +12,8 @@ different is how *this* game reads it.
 | Kind of mod | Folder in the mod | Section |
 |---|---|---|
 | Replaced or added disc files | `files/` | [Replacing disc files](#replacing-disc-files) |
-| Car sounds, turbo and other race effects | `files/sound/` | [Sound packs](#sound-packs) |
+| One mod car's own sounds: engine, exhaust, turbo, blow-off, gear whine, backfire | `cars/` | [`[sounds]`](#sounds-a-cars-own-sounds) |
+| Car sounds, turbo and other race effects for the game's cars | `files/sound/` | [Sound packs](#sound-packs) |
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
@@ -124,9 +125,17 @@ down with the revs and crossfades between neighbours ([formats/sound.md](formats
 Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
 them in `sound/`.
 
-**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file (GT4 R-Spec 1.2.0 and later): its engine, exhaust,
-turbo spool, gear whine, blow-off valve and backfire, all inside the car's mod. The rest of this section is about the
-game's own numbered banks and shared effects.
+**GT4 R-Spec gives each mod car its own sounds, not only its engine and exhaust.** With [`[sounds]`](#sounds-a-cars-own-sounds)
+in its car file, a mod car also has its own turbo whistle, blow-off valve, gear whine and backfire. The files are inside
+the car's mod, and no other car changes.
+
+| | Engine and exhaust | Turbo whistle, blow-off, gear whine, backfire |
+|---|---|---|
+| **GT4 R-Spec** (1.2.0 and later) | per car | per car |
+| **GT4 SpecII Revisited** (the game's old name, up to 1.1.1) | per car, with a `sound_id` of its own | one set for every car |
+
+Nitrous and the race's other effects are still shared by every car. The rest of this section is about the game's own
+numbered banks and shared effects.
 
 **A numbered sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
 
