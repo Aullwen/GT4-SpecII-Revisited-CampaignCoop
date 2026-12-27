@@ -80,7 +80,7 @@ std::string missing_file_message(const std::string& path) {
                                         : "This file is not there: " + path + ". It may have been moved or renamed, or be on a drive that is not connected.";
 }
 #define GT4R_PLAYABLE_DISCS                                                                                                       \
-    "GT4 SpecII Revisited plays only Gran Turismo 4 Spec II v1.10, or Spec II v1.10 with the PSP cars patch, the LM Restoration " \
+    "GT4 R-Spec plays only Gran Turismo 4 Spec II v1.10, or Spec II v1.10 with the PSP cars patch, the LM Restoration " \
     "patch (V2.4), the NTSC-J intro and combined music patch, or two or all three of these together, made from the USA " \
     "Gran Turismo 4 Online Public Beta image (SCUS-97436)."
 const char* const kNotADiscImage = "This file is not a disc image (.iso or .chd). " GT4R_PLAYABLE_DISCS;

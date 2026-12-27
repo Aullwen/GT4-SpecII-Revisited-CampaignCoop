@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 5f08840..a5b0074 100644
+index 74004e8..d1a1631 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -228,7 +228,7 @@ target_include_directories(${GT3R_APP_TARGET} SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}
+@@ -231,7 +231,7 @@ target_include_directories(${GT3R_APP_TARGET} SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}
  if(GT3R_BUILD_TOOLS AND NOT ANDROID AND NOT IOS)
    # The online relay server (also builds on its own: tools/gt3r-relay/CMakeLists.txt).
    add_executable(gt3r-relay tools/gt3r-relay/main.cpp src/net/socket.cpp src/net/protocol.cpp
@@ -12,7 +12,7 @@ index 5f08840..a5b0074 100644
    if(WIN32)
      target_link_libraries(gt3r-relay PRIVATE ws2_32)
 diff --git a/src/net/relay_server.cpp b/src/net/relay_server.cpp
-index aa9ed16..d7fee9a 100644
+index 8b462e2..a1b77e6 100644
 --- a/src/net/relay_server.cpp
 +++ b/src/net/relay_server.cpp
 @@ -21,6 +21,7 @@ RelayServer::RelayServer() : ip_slots_(kIpSlots) {
@@ -31,7 +31,7 @@ index aa9ed16..d7fee9a 100644
      for (const auto& [id, g] : versions_.games) s.games[id]; // (listed games appear with zeros)
      for (const auto& [code, session] : sessions_)
          if (!session.game.empty()) ++s.games[stats_key(session.game)].sessions;
-@@ -199,6 +201,7 @@ void RelayServer::erase_session(std::map<std::string, Session>::iterator it, dou
+@@ -232,6 +234,7 @@ void RelayServer::erase_session(std::map<std::string, Session>::iterator it, dou
          sessions_per_ip_.erase(c);
      by_token_.erase(it->second.token);
      u64 serial = it->second.serial;
@@ -39,7 +39,7 @@ index aa9ed16..d7fee9a 100644
      sessions_.erase(it); // its nonces expire on their own (forget_nonce checks the serial)
      // Its slots and its place in the queue go with it.
      queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [&](const Queued& q) { return q.serial == serial; }),
-@@ -245,7 +248,7 @@ void RelayServer::forget_nonce(const Nonce& n) {
+@@ -278,7 +281,7 @@ void RelayServer::forget_nonce(const Nonce& n) {
  
  void RelayServer::step(int wait_ms) {
      if (!sock_.is_open()) return;
@@ -48,7 +48,7 @@ index aa9ed16..d7fee9a 100644
      u8 buf[2048];
      Address from;
      for (int i = 0; i < 4096; ++i) {
-@@ -254,6 +257,7 @@ void RelayServer::step(int wait_ms) {
+@@ -287,6 +290,7 @@ void RelayServer::step(int wait_ms) {
          handle(from, ByteSpan(buf, n), now_ms());
      }
      double now = now_ms();
@@ -56,7 +56,7 @@ index aa9ed16..d7fee9a 100644
      if (now - last_expire_ > 1000) {
          expire(now);
          last_expire_ = now;
-@@ -267,6 +271,13 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
+@@ -300,6 +304,13 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
      }
      u16 version = rv_version(data);
      if (version == 0) return; // anything else: silence (no reflection)
@@ -68,9 +68,9 @@ index aa9ed16..d7fee9a 100644
 +        return;
 +    }
      IpSlot& ip = slot(from);
-     if (!trusted(from) && (!ip.msgs.take(limits_.ip_msgs_per_s, limits_.ip_msgs_burst, now) ||
-                            !all_msgs_.take(limits_.msgs_per_s, limits_.msgs_per_s, now))) {
-@@ -279,8 +290,10 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
+     // The cookie first: datagrams with forged sources have none, and only use up the budgets of those without.
+     const u64 win = window(now);
+@@ -323,8 +334,10 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
      if (data.size() < kMinRequest || !rv_parse(data, type, r)) return;
      // Creates nothing and answers with less than it was sent (no cookie needed).
      if (type == Rv::VersionQuery) return version_info(from, r, data.size());
@@ -80,9 +80,9 @@ index aa9ed16..d7fee9a 100644
 +        type != Rv::Unregister && type != Rv::Reserve && type != Rv::Release && type != Rv::Watch &&
 +        type != Rv::CardGet && type != Rv::Unwatch)
          return; // replies (or unknown types) sent to us: silence
-     u64 c = get_u64(r);
+     get_u64(r); // the cookie (checked above)
      GameVersion game = get_version(r);
-@@ -324,6 +337,31 @@ void RelayServer::version_info(const Address& from, Reader& r, size_t request_si
+@@ -368,6 +381,31 @@ void RelayServer::version_info(const Address& from, Reader& r, size_t request_si
      if (w.data.size() <= request_size) send(from, w);
  }
  
@@ -114,7 +114,7 @@ index aa9ed16..d7fee9a 100644
  void RelayServer::update_required(const Address& to, const std::optional<GameTag>& tag) {
      if (tag) ++game_stats(tag->id).outdated;
      else ++stats_.outdated;
-@@ -422,6 +460,12 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
+@@ -466,6 +504,12 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
          // its place with these keepalives).
          bool queued = false;
          for (const Queued& q : queue_) queued = queued || q.serial == s.serial;
@@ -127,7 +127,7 @@ index aa9ed16..d7fee9a 100644
          if (queued || reservations_.count(s.serial)) slot_status(from, s, now);
          return;
      }
-@@ -486,6 +530,35 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
+@@ -546,6 +590,35 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
          log("join " + code + " from " + who(from));
          return;
      }
@@ -163,7 +163,7 @@ index aa9ed16..d7fee9a 100644
      case Rv::Bind: {
          u64 key = get_u64(r);
          std::string code = r.str();
-@@ -581,6 +654,7 @@ void RelayServer::relay(const Address& from, ByteSpan data, double now) {
+@@ -645,6 +718,7 @@ void RelayServer::relay(const Address& from, ByteSpan data, double now) {
      }
      c.win_bytes[me] += size;
      send_to(c.end[1 - me], data);
@@ -172,7 +172,7 @@ index aa9ed16..d7fee9a 100644
      stats_.relayed_bytes += data.size();
  }
 diff --git a/src/net/relay_server.h b/src/net/relay_server.h
-index 645b93c..13b07aa 100644
+index dfa0608..c1e415e 100644
 --- a/src/net/relay_server.h
 +++ b/src/net/relay_server.h
 @@ -31,6 +31,7 @@
@@ -183,7 +183,7 @@ index 645b93c..13b07aa 100644
  #include "net/socket.h"
  
  #include <deque>
-@@ -115,6 +116,8 @@ public:
+@@ -123,6 +124,8 @@ public:
          u64 granted = 0, queue_expired = 0; // reservations granted (at once or from the queue); queued lobbies dropped
          double peak_channel_bytes_per_s = 0; // the busiest channel direction in any whole second (since reset_peak)
          double race_estimate_ms = 0;         // the current typical slot hold time
@@ -192,7 +192,7 @@ index 645b93c..13b07aa 100644
      };
      // A queued lobby's place (tests): 1-based position (0: not queued) and estimated wait.
      struct QueueInfo {
-@@ -148,7 +151,8 @@ public:
+@@ -156,7 +159,8 @@ public:
      QueueInfo queue_info(const std::string& code, double now) const;
      size_t links_of(const std::string& code) const; // granted slots (tests)
      std::string any_code() const { return sessions_.empty() ? "" : sessions_.begin()->first; } // fuzzing
@@ -202,7 +202,7 @@ index 645b93c..13b07aa 100644
      // Tests: every datagram the server sends (replies, relayed data) goes to `hook` instead of
      // the socket, synchronously and in order.
      void set_send_hook(std::function<void(const Address& to, ByteSpan data)> hook) { send_hook_ = std::move(hook); }
-@@ -209,6 +213,9 @@ private:
+@@ -220,6 +224,9 @@ private:
      void handle(const Address& from, ByteSpan data, double now);
      void handle_control(const Address& from, Rv type, Reader& r, const GameVersion& game, double now, IpSlot& ip);
      void version_info(const Address& from, Reader& r, size_t request_size);
@@ -212,7 +212,7 @@ index 645b93c..13b07aa 100644
      // The versions a request is held to: its game tag's game (none listed: no versions), else the main game's.
      GameVersions versions_for(const std::optional<GameTag>& tag) const;
      // Below that game's min_online: the tag's version, else the request header's.
-@@ -296,6 +303,7 @@ private:
+@@ -311,6 +318,7 @@ private:
      u64 rng_counter_ = 0, serial_ = 0;
      double last_expire_ = 0;
      Stats stats_;
@@ -221,10 +221,10 @@ index 645b93c..13b07aa 100644
  
  // The relay's versions file (gt3r-relay --versions-file; tools/gt3r-relay/set-versions.sh writes
 diff --git a/src/net/rendezvous.h b/src/net/rendezvous.h
-index 5da11a8..e5b3147 100644
+index 93c44d8..4af2afe 100644
 --- a/src/net/rendezvous.h
 +++ b/src/net/rendezvous.h
-@@ -37,6 +37,12 @@
+@@ -39,6 +39,12 @@
  //   VersionInfo S -> game  ver latest, ver min_online (0.0.0: none), str release page URL (at
  //              most kMaxReleaseUrl characters, so the reply is never larger than the query)
  //              [, str game id: the query's game tag, when it had one]
@@ -237,7 +237,7 @@ index 5da11a8..e5b3147 100644
  // Game tag (optional; docs/dev/ONLINE.md "Other games on one relay"): any request may end with
  // str id, ver (another game's id and version) after its own fields, before the padding. The
  // relay then answers and enforces that game's versions instead of its main game's; a request
-@@ -85,6 +91,20 @@ enum class Rv : u8 {
+@@ -87,6 +93,20 @@ enum class Rv : u8 {
      Release = 14,
      VersionQuery = 15,
      VersionInfo = 16,
@@ -259,7 +259,7 @@ index 5da11a8..e5b3147 100644
  
  // A Reservation's state.
 diff --git a/src/net/session.cpp b/src/net/session.cpp
-index 28ad8fa..63aef7b 100644
+index 7bd1d06..6c6715d 100644
 --- a/src/net/session.cpp
 +++ b/src/net/session.cpp
 @@ -1,4 +1,5 @@
@@ -268,7 +268,7 @@ index 28ad8fa..63aef7b 100644
  
  #include "base/app_identity.h"
  #include "base/log.h"
-@@ -334,6 +335,8 @@ void Session::close() {
+@@ -335,6 +336,8 @@ void Session::close() {
      code_.clear();
      lookup_code_.clear();
      registered_ = false;
@@ -277,7 +277,7 @@ index 28ad8fa..63aef7b 100644
      cookie_ = 0;
      joins_.clear();
      join_nonce_ = 0;
-@@ -553,8 +556,10 @@ void Session::flush(Conn& c, double now) {
+@@ -555,8 +558,10 @@ void Session::flush(Conn& c, double now) {
                  rw.bytes(ByteSpan(reinterpret_cast<const u8*>(kRelayMagic), 4));
                  put_u64(rw, c.relay_key);
                  rw.bytes(w.data);
@@ -288,7 +288,7 @@ index 28ad8fa..63aef7b 100644
                  sock_.send_to(c.addr, w.data);
              }
          }
-@@ -988,10 +993,31 @@ void Session::handle_server(Rv type, Reader& r) {
+@@ -990,10 +995,31 @@ void Session::handle_server(Rv type, Reader& r) {
          push(std::move(e));
          return;
      }
@@ -320,7 +320,7 @@ index 28ad8fa..63aef7b 100644
  void Session::server_failed(const std::string& why) {
      LOG_WARN("Online: relay server: %s", why.c_str());
      Event e;
-@@ -1034,14 +1060,21 @@ void Session::server_tick(double t) {
+@@ -1036,14 +1062,21 @@ void Session::server_tick(double t) {
                  send_server(w);
                  server_sent_ = t;
              }
@@ -345,7 +345,7 @@ index 28ad8fa..63aef7b 100644
          }
          if (registered_ && wait_.waiting) { // the race waits for its link slots
 diff --git a/src/net/session.h b/src/net/session.h
-index e4da1ca..81b743b 100644
+index 69cc5ea..7d0bcdf 100644
 --- a/src/net/session.h
 +++ b/src/net/session.h
 @@ -34,6 +34,7 @@
@@ -356,7 +356,7 @@ index e4da1ca..81b743b 100644
  #include <vector>
  
  namespace gt3r::net {
-@@ -193,6 +194,19 @@ public:
+@@ -194,6 +195,19 @@ public:
  
      void close(); // tells the others (best effort)
  
@@ -376,7 +376,7 @@ index e4da1ca..81b743b 100644
      // Receive, deliver, resend, punch, time out, flush. Call every frame (and after send_state).
      void poll();
      std::optional<Event> next_event();
-@@ -316,9 +330,16 @@ private:
+@@ -317,9 +331,16 @@ private:
      void send_server(Writer w) { // a request: the game tag, padded (the server ignores short ones)
          if (tag_) put_game_tag(w, *tag_);
          rv_pad(w);
@@ -854,7 +854,7 @@ index 0000000..8b3f778
 +} // namespace spectate
 +} // namespace gt3r::net
 diff --git a/tools/gt3r-relay/CMakeLists.txt b/tools/gt3r-relay/CMakeLists.txt
-index b631b7e..660c3e5 100644
+index dc0317c..55c99ab 100644
 --- a/tools/gt3r-relay/CMakeLists.txt
 +++ b/tools/gt3r-relay/CMakeLists.txt
 @@ -11,6 +11,7 @@ add_executable(gt3r-relay

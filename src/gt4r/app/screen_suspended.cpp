@@ -60,16 +60,30 @@ public:
         if (runs_.empty()) return;
         const int prev = sel_;
         sel_ = std::clamp(sel_ + m.vertical(), 0, int(runs_.size()) - 1);
-        if (sel_ != prev) confirm_delete_ = false, error_.clear();
+        if (sel_ != prev) confirm_delete_ = false, action_ = 0, error_.clear();
 
         if (m.horizontal() != 0 && !confirm_delete_) action_ = action_ == 0 ? 1 : 0;
 
         bool activate = m.pressed(PadButton::Cross);
         for (const RowPointer::Hit& h : mouse_.read(app)) {
-            if (h.row >= 0 && h.row < int(runs_.size())) {
-                if (sel_ != h.row) confirm_delete_ = false, error_.clear();
+            if (h.list == 1) {
+                if (!h.click) continue;
+                if (confirm_delete_ && h.row != 1) {
+                    confirm_delete_ = false;
+                    action_ = 0;
+                    return;
+                }
+                action_ = h.row;
+                activate = true;
+            } else if (h.row >= 0 && h.row < int(runs_.size())) {
+                if (sel_ != h.row) confirm_delete_ = false, action_ = 0, error_.clear();
                 sel_ = h.row;
-                if (h.click) activate = true;
+                if (h.click) {
+                    // A tap on a race never confirms deletion.
+                    activate = !confirm_delete_;
+                    confirm_delete_ = false;
+                    action_ = 0;
+                }
             }
         }
         if (!activate) return;
@@ -120,6 +134,8 @@ public:
         y += 12.0f;
         const gt3r::UiRect b_resume{rx, y, 98, 22};
         const gt3r::UiRect b_delete{rx + 108, y, 108, 22};
+        mouse_.place(1, 0, b_resume);
+        mouse_.place(1, 1, b_delete);
         ui.button(b_resume, "Resume", action_ == 0 && !confirm_delete_, false, action_ == 0 && !confirm_delete_);
         ui.button(b_delete, confirm_delete_ ? "Confirm delete" : "Delete", action_ == 1 || confirm_delete_, false,
                   action_ == 1 || confirm_delete_);

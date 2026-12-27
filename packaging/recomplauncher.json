@@ -1,7 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "GT4 SpecII Revisited",
+  "name": "GT4 R-Spec",
   "repo": "sxdot/GT4-SpecII-Revisited",
   "inputs": [
     {
@@ -32,7 +32,8 @@
     ],
     "args": [
       "{input:game}"
-    ]
+    ],
+    "opens": "game"
   },
   "config": [
     {
@@ -491,5 +492,20 @@
       "help": "Pictures saved with F12.",
       "open": "screenshots"
     }
-  ]
+  ],
+  "system": {
+    "windows": {
+      "minimum": {
+        "os": "Windows x64",
+        "gpu": "Vulkan, or on GPUs without it OpenGL ES through ANGLE (Direct3D 11), which the package includes"
+      }
+    },
+    "linux": {
+      "minimum": { "os": "Linux x86-64", "gpu": "Vulkan or OpenGL ES 3.0" }
+    },
+    "macos": {
+      "version": "12",
+      "minimum": { "os": "macOS 12 or later", "cpu": "Apple Silicon" }
+    }
+  }
 }

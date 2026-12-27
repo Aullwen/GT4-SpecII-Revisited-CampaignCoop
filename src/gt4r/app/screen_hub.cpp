@@ -63,7 +63,7 @@ std::unique_ptr<Screen> make_courses_screen(App& app) {
     });
 }
 
-// The home screen, GT4 SpecII Revisited's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
+// The home screen, GT4 R-Spec's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
 // save editor, the disc library, Quit; Developer tools (developer_ true): the disc's cars, courses and
 // menu pages, the asset browser and a race set up by hand.
 class HubScreen : public Screen {
@@ -127,7 +127,7 @@ public:
 
     void render(App& app, Ui& ui) override {
         if (developer_) page_header(app, ui, "DEVELOPER TOOLS", GT4R_VERSION);
-        else ui.header("GT4 SPECII REVISITED", GT4R_VERSION); // (the bottom of the app: nothing to go back to)
+        else ui.header("GT4 R-SPEC", GT4R_VERSION); // (the bottom of the app: nothing to go back to)
         const DiscInfo& d = app.disc()->info();
         ui.text(24, 34, d.description, colors::kAccent);
         ui.text(24, 46, (d.serial.empty() ? std::string() : d.specii ? d.key : d.key + "  v" + d.version) + (d.verified ? "" : d.modified ? "  (a modified copy)" : "  (not a tested release: some things may not work)"), colors::kDim);
@@ -147,10 +147,10 @@ public:
         y += 10;
         if (!developer_)
             for (const std::string& line : Ui::wrap(app.disc()->info().game == Game::Prologue
-                                                        ? (app.touch_ui() ? "In the game, tap R-Spec Menu beside the title to come back here."
-                                                                          : "In the game, press {Select} on the title, or click the R-Spec Menu icon beside it, to come back here.")
-                                                        : (app.touch_ui() ? "In the game, tap R-Spec Menu beside the title or Gran Turismo mode's map to come back here."
-                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click the R-Spec Menu icon beside them, to come back here."),
+                                                        ? (app.touch_ui() ? "In the game, tap R-Spec on the title to come back here."
+                                                                          : "In the game, press {Select} on the title, or click R-Spec at its top left, to come back here.")
+                                                        : (app.touch_ui() ? "In the game, tap R-Spec on the title or Gran Turismo mode's map to come back here."
+                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click R-Spec at their top left, to come back here."),
                                                     280))
                 ui.text(340, y, line, colors::kDim), y += 12;
         y += 8;
@@ -194,7 +194,7 @@ private:
             items_.push_back({"Discs...", "", "Your disc library: switch to another disc, or add one.", 25});
             items_.push_back({"Developer tools", "", "Viewers for the disc's cars, courses, menu pages and files, and a race set up by hand.", 23});
 #if !defined(SDL_PLATFORM_IOS) // (iOS apps do not quit themselves: the app switcher closes them)
-            items_.push_back({"Quit", "", "Leave GT4 SpecII Revisited.", 4});
+            items_.push_back({"Quit", "", "Leave GT4 R-Spec.", 4});
 #endif
             return;
         }
