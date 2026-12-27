@@ -14,9 +14,22 @@ namespace gt4r::race {
 namespace scene = gt3r::scene;
 using RVec = render::Vec3;
 
-float ExhaustSmokeLoad::step(const db::ModCarDef::ExhaustSmokeSpec& spec, float throttle, float revs, float seconds) {
-    throttle = std::clamp(throttle, 0.0f, 1.0f), revs = std::clamp(revs, 0.0f, 1.0f);
+float smoke_at_rpm(const std::vector<std::pair<float, float>>& points, float rpm) {
+    if (points.empty()) return 1;
+    if (rpm <= points.front().first) return points.front().second;
+    for (size_t i = 1; i < points.size(); ++i) {
+        const auto& [r0, s0] = points[i - 1];
+        const auto& [r1, s1] = points[i];
+        if (rpm < r1) return s0 + (s1 - s0) * (rpm - r0) / (r1 - r0);
+    }
+    return points.back().second;
+}
+
+float ExhaustSmokeLoad::step(const db::ModCarDef::ExhaustSmokeSpec& spec, float throttle, float rpm, float max_rpm, float seconds) {
+    throttle = std::clamp(throttle, 0.0f, 1.0f);
+    const float revs = std::clamp(rpm / std::max(max_rpm, 1.0f), 0.0f, 1.0f);
     followed_ += (throttle - followed_) * std::min(1.0f, seconds / 0.6f);
+    if (!spec.rpm.empty()) return (spec.idle + (1 - spec.idle) * throttle) * smoke_at_rpm(spec.rpm, rpm);
     const float ahead = std::max(0.0f, throttle - followed_);
     const float work = std::min(1.0f, throttle * (0.85f - 0.4f * revs) + 0.7f * ahead);
     return spec.idle + (1 - spec.idle) * work;
@@ -74,10 +87,10 @@ void ExhaustSmoke::clear() {
 }
 
 void ExhaustSmoke::emit(size_t car, const db::ModCarDef::ExhaustSmokeSpec& spec, const std::vector<ExhaustEnd>& ends, const render::Mat4& body,
-                        const RVec& velocity, float throttle, float revs, float light, float seconds) {
+                        const RVec& velocity, float throttle, float rpm, float max_rpm, float light, float seconds) {
     if (ends.empty()) return;
     if (state_.loads.size() <= car) state_.loads.resize(car + 1);
-    const float thick = state_.loads[car].step(spec, throttle, revs, seconds) * spec.amount;
+    const float thick = state_.loads[car].step(spec, throttle, rpm, max_rpm, seconds) * spec.amount;
     if (thick < 0.01f) return;
     // More puffs the farther the car moves in the step, so the trail has no gaps; fewer an end for a car of many ends.
     const float share = std::min(1.0f, 2.0f / float(ends.size()));

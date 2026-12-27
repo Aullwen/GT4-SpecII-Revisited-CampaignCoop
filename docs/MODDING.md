@@ -485,10 +485,18 @@ color = black   ; black (sooty), gray, white, #RRGGBB, or three numbers of 0 to 
 amount = 1.0    ; how thick: 0 to 4
 idle = 0.08     ; the share of it off the throttle: 0 (none) to 1 (always smoking)
 size = 1.0      ; how big the puffs grow: 0.25 to 3
+rpm = 1400:0 1500:25 3000:80 3400:100   ; optional: how much smoke at which revs, rpm:percent
 ```
 
 With this section the car smokes from its exhaust ends, a diesel's black smoke for one: thickest when the throttle opens
-and at low revs under load, thinner at high revs, a haze at idle. Every key may be left out. The smoke comes from the
+and at low revs under load, thinner at high revs, a haze at idle.
+
+`rpm` replaces that rule with your own: up to 24 points, straight lines between them. Below the first point the smoke keeps
+the first point's percent, above the last the last's, so start with a point of 0 for no smoke at low revs (above: none up to
+1,400 rpm, 25% at 1,500, 80% at 3,000, all of it from 3,400). The percent is of `amount` at full throttle; less throttle gives
+less, down to `idle`'s share of it with the throttle closed. Two points at the same rpm make a sudden step.
+
+Every key may be left out. The smoke comes from the
 `exhaust` ends above, or from the disc car's own with a borrowed body; a car without any has none. It is only a picture:
 it changes nothing of how the car drives. A value that cannot be read gives a warning and keeps its default. Older builds
 do not know the section: the car loads there without smoke.

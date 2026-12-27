@@ -2172,7 +2172,7 @@ void RaceWorld::present(std::span<const race::CarState> cars, const audio::Sound
             if (!s.spec) continue;
             const std::optional<race::RoadPoint> g = race::road_point(road, cars[c].position.x, cars[c].position.z, cars[c].position.y + 1.0f);
             m.exhaust_smoke.emit(c, *s.spec, car_visuals_[c]->exhaust_ends(), car_visuals_[c]->body_matrix(cars[c]),
-                                 {cars[c].velocity.x, cars[c].velocity.y, cars[c].velocity.z}, cars[c].throttle, cars[c].engine_rpm / s.max_rpm,
+                                 {cars[c].velocity.x, cars[c].velocity.y, cars[c].velocity.z}, cars[c].throttle, cars[c].engine_rpm, s.max_rpm,
                                  g ? g->light : 1.0f, seconds);
         }
         m.exhaust_smoke.update(seconds);

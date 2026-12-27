@@ -454,6 +454,28 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                 if (key == "amount") within(s.amount, 0, 4);
                 else if (key == "idle") within(s.idle, 0, 1);
                 else if (key == "size") within(s.size, 0.25, 3);
+                else if (key == "rpm") {
+                    // 1500:25 3000:80 3400:100 (rpm:percent)
+                    std::vector<std::pair<float, float>> points;
+                    bool good = true;
+                    for (std::string w : words(v)) {
+                        if (w.back() == '%') w.pop_back();
+                        const size_t c = w.find(':');
+                        const auto r = c == std::string::npos ? std::nullopt : number(w.substr(0, c));
+                        const auto t = c == std::string::npos ? std::nullopt : number(w.substr(c + 1));
+                        if (!r || !t || !(*r >= 0 && *r <= 25000)) {
+                            good = false;
+                            break;
+                        }
+                        points.push_back({float(*r), float(std::clamp(*t, 0.0, 100.0) / 100)});
+                    }
+                    if (!good || points.empty() || points.size() > 24)
+                        warn("[exhaust_smoke] rpm: up to 24 points of rpm:percent (1500:25 3000:80 3400:100), not '" + v + "'");
+                    else {
+                        std::stable_sort(points.begin(), points.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                        s.rpm = std::move(points);
+                    }
+                }
                 else if (key == "color") {
                     const std::string c = to_lower(v);
                     const std::vector<std::string> ws = words(v);

@@ -105,6 +105,7 @@ struct ModCarDef {
         float amount = 1;   // how thick, 0 .. 4
         float idle = 0.08f; // the share of it off the throttle, 0 .. 1
         float size = 1;     // of the puffs, 0.25 .. 3
+        std::vector<std::pair<float, float>> rpm; // rpm, the share of the smoke there (0 .. 1), rising rpm; empty: the game's own
     };
     std::optional<ExhaustSmokeSpec> exhaust_smoke;
     std::optional<WingSpec> wing;      // [model] wing: fitted wing mount and width in glTF frame

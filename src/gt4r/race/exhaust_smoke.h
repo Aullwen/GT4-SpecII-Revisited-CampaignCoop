@@ -16,11 +16,16 @@
 
 namespace gt4r::race {
 
-// How much a car's engine smokes, 0 .. 1: most with the throttle just opened and at low revs under load, little at idle.
+// The share of the smoke at these revs by the car file's `rpm` points: straight lines between them, the first's below it and
+// the last's above.
+float smoke_at_rpm(const std::vector<std::pair<float, float>>& points, float rpm);
+
+// How much a car's engine smokes, 0 .. 1: most with the throttle just opened and at low revs under load, little at idle. With
+// `rpm` points in its car file, by them and the throttle alone.
 class ExhaustSmokeLoad {
 public:
-    // One step: the throttle 0 .. 1, the revs as a share of the most.
-    float step(const db::ModCarDef::ExhaustSmokeSpec& spec, float throttle, float revs, float seconds);
+    // One step: the throttle 0 .. 1, the revs and the most the engine turns.
+    float step(const db::ModCarDef::ExhaustSmokeSpec& spec, float throttle, float rpm, float max_rpm, float seconds);
 
 private:
     float followed_ = 0; // the throttle, followed slowly: what a sudden press is ahead of
@@ -50,7 +55,7 @@ public:
 
     // One step of a car: `ends` in the model's frame, `body` that frame in the world, `light` the sun's share on the road there.
     void emit(size_t car, const db::ModCarDef::ExhaustSmokeSpec& spec, const std::vector<ExhaustEnd>& ends, const render::Mat4& body,
-              const render::Vec3& velocity, float throttle, float revs, float light, float seconds);
+              const render::Vec3& velocity, float throttle, float rpm, float max_rpm, float light, float seconds);
     void update(float seconds);
     void add_items(std::vector<render::DrawItem>& items, const render::Vec3& eye, const render::Vec3& right, const render::Vec3& up,
                    const gt3r::race::SmokeView& view);
