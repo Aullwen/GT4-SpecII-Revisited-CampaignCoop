@@ -170,6 +170,16 @@ TEST(mod_course_package_format) {
     CHECK(!net::parse_course_package(net::serialize_course_package(large)));
 }
 
+TEST(course_picture_without_its_black_frame) {
+    gt3r::Tex1::Image framed = plain(100, 80, 0xFF000000u);
+    for (u32 y = 10; y < 50; ++y)
+        for (u32 x = 5; x < 90; ++x) framed.rgba[y * 100 + x] = 0xFF406080u + x;
+    const gt3r::Tex1::Image out = menu::without_black_edges(framed);
+    CHECK(out.width == 85 && out.height == 40 && out.rgba.size() == 85 * 40 && out.rgba[0] == 0xFF406080u + 5);
+    const gt3r::Tex1::Image bright = plain(20, 10, 0xFFFFFFFFu), dark = plain(20, 10, 0xFF000000u);
+    CHECK(menu::without_black_edges(bright).width == 20 && menu::without_black_edges(dark).height == 10);
+}
+
 TEST(mod_course_picture_paths) {
     const auto logo = menu::course_picture_path("image/piece/crs_logo/own_ring.png");
     CHECK(logo && logo->kind == menu::CoursePicture::Logo && logo->label == "own_ring");

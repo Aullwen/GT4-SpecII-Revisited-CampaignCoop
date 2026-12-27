@@ -84,6 +84,8 @@ private:
 // For the tests and the art's own use: `from`'s middle in the shape w : h; `from` made smaller to fit max_w x max_h (each pixel
 // the mean of those under it, weighted by their alpha); a name in the fonts of a .fnt file (white, outlined), in one or two
 // lines, empty when the file has no font to use or the name has a letter it lacks.
+// `without_black_edges`: `from` without the black lines round its picture.
+gt3r::Tex1::Image without_black_edges(const gt3r::Tex1::Image& from);
 gt3r::Tex1::Image picture_middle(const gt3r::Tex1::Image& from, u32 w, u32 h);
 gt3r::Tex1::Image picture_within(const gt3r::Tex1::Image& from, u32 max_w, u32 max_h);
 gt3r::Tex1::Image name_picture(ByteSpan fnt, const std::string& name);

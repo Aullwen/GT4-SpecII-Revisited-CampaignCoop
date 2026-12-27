@@ -112,6 +112,33 @@ Image own_png(const std::string& file) {
 
 } // namespace
 
+Image without_black_edges(const Image& from) {
+    if (!has(from)) return {};
+    // A line of the frame: no more than one pixel in fifty is lighter than a movie's black.
+    const auto black = [&](u32 first, u32 step, u32 count) {
+        u32 light = 0;
+        for (u32 k = 0; k < count; ++k) {
+            const u32 c = from.rgba[size_t(first) + size_t(k) * step];
+            light += std::max({c & 0xFF, c >> 8 & 0xFF, c >> 16 & 0xFF}) > 20;
+        }
+        return light * 50 <= count;
+    };
+    u32 top = 0, bottom = from.height, left = 0, right = from.width;
+    while (top < bottom && black(top * from.width, 1, from.width)) ++top;
+    while (bottom > top && black((bottom - 1) * from.width, 1, from.width)) --bottom;
+    if (top == bottom) return from; // (all of it black)
+    // (the columns over the picture's own rows)
+    while (left < right && black(top * from.width + left, from.width, bottom - top)) ++left;
+    while (right > left && black(top * from.width + right - 1, from.width, bottom - top)) --right;
+    if (left == right) return from;
+    Image out = blank(right - left, bottom - top);
+    for (u32 y = 0; y < out.height; ++y) {
+        const auto row = from.rgba.begin() + ptrdiff_t(size_t(top + y) * from.width + left);
+        std::copy(row, row + ptrdiff_t(out.width), out.rgba.begin() + ptrdiff_t(size_t(y) * out.width));
+    }
+    return out;
+}
+
 Image picture_middle(const Image& from, u32 w, u32 h) {
     if (!has(from) || !w || !h) return {};
     Image out;
@@ -296,7 +323,7 @@ Image CourseArt::photo(const std::string& label) {
 Image CourseArt::left_out(CoursePicture kind) {
     const std::string label = kLeftOutCourse;
     if (kind == CoursePicture::Wide) {
-        const Image middle = picture_middle(still(label), 580, 180);
+        const Image middle = picture_middle(without_black_edges(still(label)), 580, 180); // (its still has a black frame)
         return has(middle) ? shown_at(middle, 580, 180) : Image{};
     }
     if (kind == CoursePicture::MapLarge) {
