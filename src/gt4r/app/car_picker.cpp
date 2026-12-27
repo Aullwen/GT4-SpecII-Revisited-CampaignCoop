@@ -1659,6 +1659,17 @@ std::string maker_country(const std::string& key) { return CarPickerScreen::coun
 
 namespace {
 
+// "QUICK RACE: YOUR CAR", the old page's header, as the game writes a title: "Quick Race: Your Car".
+std::string in_words(std::string s) {
+    bool first = true;
+    for (char& c : s) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (!first) c = char(std::tolower(u));
+        first = c == ' ';
+    }
+    return s;
+}
+
 // The car picker on the game's own page (app/rspec_face.h): the lobby's lists (lobby_car_picker.h), the car beside them.
 class NativeCarPicker : public Screen {
 public:
@@ -1697,7 +1708,8 @@ public:
             rows_.rows.push_back(std::move(o));
         }
         NativePage::Look l;
-        l.place = "cars/" + std::to_string(serial_), l.title = options_.title, l.side = picker_.subtitle(), l.window = picker_.title();
+        l.place = "cars/" + std::to_string(serial_), l.title = in_words(options_.title), l.side = picker_.subtitle();
+        l.window = picker_.title() == options_.title ? std::string("Choose a car") : picker_.title();
         if (field_.active() && !field_.keyboard_open()) l.typing = "Find a car", l.typed = field_.text;
         const LobbyCarPicker::Car& c = picker_.car();
         if (!c.label.empty()) {

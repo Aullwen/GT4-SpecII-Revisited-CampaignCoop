@@ -199,6 +199,7 @@ public:
     unsigned directions_held = 0; // what the app's directions were last frame (bits: up, down, left, right): a press of one still held is a repeat
     // `repeat`: the key is held since an earlier press of it. False when the scripts take no keys now: it is dropped.
     bool key(Key k, bool repeat = false);
+    bool tap_accepts = false; // a tap is Accept on what it gives the focus too, not only on what had it (pointer_tap: the R-Spec pages)
     // A press of `k` queued and not yet dealt with taken back: whether there was one.
     bool take_key(Key k);
     bool key_repeated() const { return key_repeated_; } // of the key being dealt with

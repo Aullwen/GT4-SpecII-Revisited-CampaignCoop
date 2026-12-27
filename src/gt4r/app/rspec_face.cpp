@@ -76,6 +76,7 @@ RspecFace::RspecFace(App& app, const LobbyView& view) : disc_(app.disc()) {
         // player's is written, their options only read)
         menus_ = std::make_unique<menu::Runtime>(rspec::reader([&app](const std::string& path) { return app.vfs() ? app.vfs()->read(path) : std::nullopt; }),
                                                  menus_config(app, "option"));
+        menus_->tap_accepts = true; // (one click opens, as on the app's pages)
         // Only the effects: the menus under this page keep their music.
         menus_->on_sound = [&app](const menu::SoundCall& call) {
             if (call.object != "sound" || call.method != "play" || call.args.empty()) return;
