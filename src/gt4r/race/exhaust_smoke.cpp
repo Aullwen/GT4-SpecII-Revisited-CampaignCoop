@@ -14,6 +14,10 @@ namespace gt4r::race {
 namespace scene = gt3r::scene;
 using RVec = render::Vec3;
 
+namespace {
+constexpr float kOver = 0.85f; // a puff's middle over the road, in its sizes (the picture is clear at its rim)
+}
+
 float smoke_at_rpm(const std::vector<std::pair<float, float>>& points, float rpm) {
     if (points.empty()) return 1;
     if (rpm <= points.front().first) return points.front().second;
@@ -87,7 +91,7 @@ void ExhaustSmoke::clear() {
 }
 
 void ExhaustSmoke::emit(size_t car, const db::ModCarDef::ExhaustSmokeSpec& spec, const std::vector<ExhaustEnd>& ends, const render::Mat4& body,
-                        const RVec& velocity, float throttle, float rpm, float max_rpm, float light, float seconds) {
+                        const RVec& velocity, float throttle, float rpm, float max_rpm, float light, float seconds, float floor) {
     if (ends.empty()) return;
     if (state_.loads.size() <= car) state_.loads.resize(car + 1);
     const float thick = state_.loads[car].step(spec, throttle, rpm, max_rpm, seconds) * spec.amount;
@@ -116,6 +120,7 @@ void ExhaustSmoke::emit(size_t car, const db::ModCarDef::ExhaustSmokeSpec& spec,
             const float back = (float(i) + random()) / float(count) * seconds;
             p.pos = mouth - velocity * back;
             const RVec stir{random() - 0.42f, random() - 0.42f, random() - 0.42f};
+            p.floor = floor, p.pos.y = std::max(p.pos.y, floor + kOver * p.size);
             p.velocity = velocity * 0.45f + out * (2.0f + 2.5f * std::clamp(throttle, 0.0f, 1.0f)) + stir * 0.9f;
         }
     }
@@ -134,6 +139,7 @@ void ExhaustSmoke::update(float seconds) {
         p.velocity = p.velocity * keep;
         p.velocity.y += 0.55f * (1 - keep); // (towards a slow rise)
         p.size += p.grow * (1 - 0.6f * p.age / p.life) * seconds;
+        p.pos.y = std::max(p.pos.y, p.floor + kOver * p.size);
         p.rot += (p.right ? 1.0f : -1.0f) * 0.8f * seconds;
     }
 }

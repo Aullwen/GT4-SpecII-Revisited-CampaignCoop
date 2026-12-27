@@ -39,6 +39,7 @@ public:
         int picture = 0; // of the smoke picture's four
         float age = 0, life = 1, size = 0, grow = 0, alpha = 0, rot = 0;
         float rgb[3] = {0, 0, 0};
+        float floor = -1e9f; // the road under it
         render::Vec3 pos, velocity;
     };
     struct State {
@@ -53,9 +54,10 @@ public:
     bool loaded() const { return gpu_ != nullptr; }
     void clear();
 
-    // One step of a car: `ends` in the model's frame, `body` that frame in the world, `light` the sun's share on the road there.
+    // One step of a car: `ends` in the model's frame, `body` that frame in the world, `light` the sun's share on the road there,
+    // `floor` the road's height (the puffs roll over it: one that sank into it would end in a straight line).
     void emit(size_t car, const db::ModCarDef::ExhaustSmokeSpec& spec, const std::vector<ExhaustEnd>& ends, const render::Mat4& body,
-              const render::Vec3& velocity, float throttle, float rpm, float max_rpm, float light, float seconds);
+              const render::Vec3& velocity, float throttle, float rpm, float max_rpm, float light, float seconds, float floor = -1e9f);
     void update(float seconds);
     void add_items(std::vector<render::DrawItem>& items, const render::Vec3& eye, const render::Vec3& right, const render::Vec3& up,
                    const gt3r::race::SmokeView& view);

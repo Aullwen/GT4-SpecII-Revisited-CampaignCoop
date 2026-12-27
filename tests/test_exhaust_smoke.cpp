@@ -105,6 +105,13 @@ TEST(exhaust_smoke_puffs) {
     CHECK(smoke.live() == standing);
     for (int i = 0; i < 180; ++i) smoke.update(1 / 60.0f);
     CHECK(smoke.live() == 0);
+    // Over the road, however big they grow.
+    for (int i = 0; i < 60; ++i) {
+        smoke.emit(0, spec, ends, gt3r::render::Mat4::identity(), {0, 0, 0}, 1, 3500, 7000, 1, 1 / 60.0f, 0.1f);
+        smoke.update(1 / 60.0f);
+    }
+    for (const auto& p : smoke.puffs())
+        if (p.live) CHECK(p.pos.y >= 0.1f + 0.8f * p.size);
     // Asked for none, or no ends to come from: none.
     smoke.clear();
     spec.amount = 0;
