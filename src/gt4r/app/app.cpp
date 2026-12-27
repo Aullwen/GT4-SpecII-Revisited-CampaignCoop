@@ -5,6 +5,7 @@
 #include "gt4r/app/launcher.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/presence.h"
+#include "gt4r/app/rspec_face.h"
 #include "gt4r/app/scoreboard.h"
 #include "gt4r/app/updates.h"
 
@@ -513,10 +514,7 @@ bool App::init(int argc, char** argv) {
         else if (start_ == "saveeditor") push(make_save_editor(*this));
         else if (start_ == "database") push(make_database_screen(*this));
         else if (start_ == "settings") push(make_settings_screen(*this));
-        else if (start_ == "leaderboard") { // (over the settings' page, where it is opened from)
-            push(make_settings_screen(*this, kBoardPage));
-            if (leaderboard_page_shown(*this)) push(make_leaderboard_screen(*this));
-        }
+        else if (start_ == "leaderboard") push(leaderboard_page_shown(*this) ? make_leaderboard_screen(*this) : make_settings_screen(*this, kBoardPage));
         else if (start_ == "quickrace") push(make_quick_race_screen(*this));
         else if (start_ == "eventcreator") push(make_event_creator_screen(*this));
         else if (start_ == "cameraeditor") { // the camera editor: a new camera, or GT4R_CAMERA_EDITOR=<id>'s
@@ -978,6 +976,7 @@ SDL_AppResult App::iterate() {
             LOG_INFO("Display cutout %d,%d,%d,%d px, corner radius %d px", display_insets_->left, display_insets_->top, display_insets_->right,
                      display_insets_->bottom, display_insets_->corner_radius);
     }
+    NativePage::ready(*this); // (a screen just opened is drawn before its first update: on the game's page at once, not on the app's own)
     const bool game = !screens_.empty() && screens_.back()->follows_aspect();
 #if GT3R_XR
     if (xr_) SDL_SetRenderTarget(renderer_, xr_->canvas()); // (the frame goes into the headset's canvas)
@@ -1059,9 +1058,11 @@ SDL_AppResult App::iterate() {
             SDL_DestroySurface(read ? read : SDL_RenderReadPixels(renderer_, nullptr));
             gpu_wait_ms_ = double(SDL_GetTicksNS() - before_present) / 1e6;
         }
-        if (!run_.windowless) SDL_RenderPresent(renderer_);
-        else if (gpu_) free_unpresented_memory(*gpu_);
-        if (gpu_) gpu_->frame_presented();
+        // (a page of the game's still to be loaded, in the update after this: not a black picture meanwhile, but the one before)
+        const bool hold = NativePage::take_blank() && !run_.windowless;
+        if (!run_.windowless && !hold) SDL_RenderPresent(renderer_);
+        else if (gpu_ && !hold) free_unpresented_memory(*gpu_);
+        if (gpu_ && !hold) gpu_->frame_presented();
     }
     gt3r::global_profiler().end_frame();
     const double present_ms = double(SDL_GetTicksNS() - before_present) / 1e6;

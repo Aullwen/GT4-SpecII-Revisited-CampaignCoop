@@ -37,7 +37,7 @@ language, and the options' Language changes it.
    focus Select is the board's and the button is hidden: Triangle first goes back to its menu.) The button is drawn as the
    game's own (Gran Turismo 4's dialog button, Prologue's option button), with a PlayStation controller's Select on it, or an
    Xbox controller's button in the same place when yours is one (or Controls' button icons are set to Xbox). The title's own list also has **Leaderboards** (the online leaderboard, as on Gran Turismo
-   mode's map) and, while a race is suspended, **Resume Race** above Arcade Mode (**Suspend & Exit** in a race's pause menu suspends it). Select on the map means the map's own button code can't be entered; the one on the Driving
+   mode's map), **R-Spec Settings** right above Options (GT4 R-Spec's own menu, as the R-Spec button) and, while a race is suspended, **Resume Race** above Arcade Mode (**Suspend & Exit** in a race's pause menu suspends it). Select on the map means the map's own button code can't be entered; the one on the Driving
    Missions page does the same (10,000,000 credits once more than 365 days have passed): Select, R2, Select, R2, L1, L2, L2,
    Select, L1, R1, Select, R1, Select. The home screen: *Play* (the game from the start: the opening movie, then
    the title), *Quick race*, *Saved games*, *Settings*, *Controls*, *Mods*, the *Car database*, the *Save editor*, *Discs...* (the disc library: switch to
@@ -875,7 +875,7 @@ GT4R_DATA_DIR=<a scratch folder> SDL_AUDIODRIVER=dummy gt4r <disc> \
 - `GT4R_MENU` and `GT4R_RACE` set up the menu pages and *Drive* screens for a check (the tops of
   `src/gt4r/app/screen_menu_viewer.cpp` and `screen_race.cpp`).
 - `--screen eventcreator` opens the Event creator.
-- `--screen leaderboard` opens the online leaderboard (Settings > Leaderboard) on the game's menus; `GT4R_DIRECTORY_HOST=<address:port>`
+- `--screen leaderboard` opens the online leaderboard (the title's Leaderboards) on the game's menus; `GT4R_DIRECTORY_HOST=<address:port>`
   has it ask another directory (`server/gt4r-directory` run locally).
 - The online lobby is on the game's menus too (`docs/specs/lobby-pages.md`): `GT4R_LOBBY_PAGES=0` keeps the app's own pages, which also
   take over when a picture or the script cannot be used. `GT4R_MENU_PROJECTS=<folder>` reads `<folder>/lobby/lobby.mproject` and `.adc`

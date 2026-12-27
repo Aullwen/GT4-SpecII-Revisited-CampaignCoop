@@ -649,7 +649,7 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
     }
     answer_photo_destination(*root_widget_);
     if (config_.map_leaderboard && name == "gtmode") add_map_leaderboard(*this, *root_widget_);
-    if (name == "arcade") dress_title(*this, *root_widget_, config_.map_leaderboard);
+    if (name == "arcade") dress_title(*this, *root_widget_, config_.map_leaderboard, config_.title_rspec);
     if (network_adaptor && name == "arcade") reword_arcade_online(*project_, config_.language);
     // A new transition and cursor for each project: the scripts set theirs in onLoad.
     if (auto render = render_context_.as<Object>()) render->set("transition", Value{}), render->set("cursor_visible", Value::integer(1));

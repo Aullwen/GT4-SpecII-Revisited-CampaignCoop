@@ -27,6 +27,7 @@ namespace {
 
 const Disc* failed_disc = nullptr; // the disc whose pages could not be shown (until another is opened)
 bool pages_on = false;             // as ready() last found
+bool blank_frame = false; // a page was asked for before there was one
 std::weak_ptr<RspecFace> the_face;
 
 // The menus' keys (send_menu_keys), but Square a key of its own (a row's other action) and Circle Cancel, as on the app's pages.
@@ -200,6 +201,7 @@ void RspecFace::check(App& app) {
 // ---- a screen's page ----
 
 bool NativePage::on() { return pages_on; }
+bool NativePage::take_blank() { return std::exchange(blank_frame, false); }
 bool NativePage::ready(App& app) { return pages_on = RspecFace::wanted(app); }
 
 std::vector<RspecFace::Act> NativePage::update(App& app, double dt, LobbyView view, bool keys) {
@@ -215,7 +217,7 @@ void NativePage::render(App& app, Ui& ui) {
     // (a screen just opened, before its first update: the page that is there)
     const std::shared_ptr<RspecFace> face = face_ ? face_ : RspecFace::running();
     if (face) face->render(app, ui, paint_);
-    else ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
+    else ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0}), blank_frame = true;
 }
 
 namespace {

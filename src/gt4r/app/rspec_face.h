@@ -114,6 +114,8 @@ public:
     // Whether the pages are the game's now (as last found by ready()).
     static bool on();
     static bool ready(App& app);
+    // Whether this frame has no page to show yet (it loads in the screen's first update): the picture before it stays. Taken once.
+    static bool take_blank();
 
     // The rows drawn and used; `keys` as RspecFace's. Only while ready().
     Did update(App& app, double dt, const Look& look, PageRows& rows, bool keys = true);

@@ -47,7 +47,7 @@ L1 / R1 change the tab, Triangle and Circle go back.
 | Page | Now | Notes |
 | --- | --- | --- |
 | R-Spec Menu | tiles | |
-| Settings, seven tabs and their pages (benchmark results, song list, a camera, a mod, a track's times) | rows | |
+| Settings, six tabs and their pages (benchmark results, song list, a camera, a mod, a track's times) | rows | |
 | Controls | rows | the live bars become a row |
 | Saved games, Resume race, Developer tools, Car wheel texture choice | rows | |
 | Save editor, Car database, Quick race, Event creator | rows | |
@@ -73,6 +73,7 @@ on a Spec II v1.10 disc (Linux): `[x]` seen on both, `[ ]` not seen here, with t
 - [x] The old pages with `GT4R_RSPEC_PAGES=0`; 4:3, 16:9 and 21:9 pictures
 
 ### R-Spec Menu
+Opened from the title's R-Spec Settings (right above Options), the R-Spec button or Select.
 Play; Resume race (with a suspended race); Quick race; Event creator; Online battle (a disc that has it); Saved games; Save
 editor; Car database; Discs; Settings; Controls (the device in use); Mods (how many); Developer tools; Quit (not on iOS); the
 version; the disc's name; how to come back here from the game; the disc's problem; the last error.
@@ -95,7 +96,8 @@ version; the disc's name; how to come back here from the game; the disc's proble
 - **Mods**: Install a mod; Mods folder; Texture packs; Save the game's textures; Add a PCSX2 texture pack; the mods; a mod's In
   the game, For the discs, Move up, Move down, Its folder, Remove, Holds, By, its description, errors, makers, cars, events and
   liveries.
-- **Leaderboard**: the game's own board; Cars; the tracks; a track's times; names; the web page.
+- **Leaderboard**: no tab any more, the title's Leaderboards and Disc & saves' See the times open the game's own board. Where that
+  cannot be shown the tab is there: Cars; the tracks; a track's times; names; the web page.
 - Over every page: a dropped mod is installed; the progress of an installation and of saving textures; messages; questions.
 
 ### Other pages

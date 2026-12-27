@@ -119,6 +119,9 @@ public:
     }
 
     void update(App& app, double dt) override {
+        // (the leaderboard has a page of the game's own, opened from the title: its tab is for where that cannot be shown)
+        tab_count_ = leaderboard_page_shown(app) ? int(kBoard) : int(kPages);
+        if (page_ >= tab_count_) turn_to(app, kDisc);
         if (!install_.empty()) {
             const std::string path = std::move(install_);
             install_.clear();
@@ -156,7 +159,7 @@ public:
             const NativePage::Did did = native_.update(app, dt, look(app), rows_);
             if (native()) {
                 on_tabs_ = false;
-                if (did.tab >= 0 && did.tab < kPages && !sub_page()) turn_to(app, did.tab);
+                if (did.tab >= 0 && did.tab < tab_count_ && !sub_page()) turn_to(app, did.tab);
                 if (did.back) back(app);
                 return build(app);
             }
@@ -164,7 +167,7 @@ public:
         if (!sub_page()) // (a sub-page: its own page, no tabs)
             for (const Pointer& a : app.pointer()) {
                 if (a.kind != Pointer::Kind::Click) continue;
-                for (int i = 0; i < kPages; ++i)
+                for (int i = 0; i < tab_count_; ++i)
                     if (tabs_[i].contains(a.x, a.y)) return turn_to(app, i);
             }
         if (m.pressed(PadButton::Triangle)) {
@@ -172,9 +175,9 @@ public:
             return build(app); // (the page it came back to, drawn this frame)
         }
         if (!sub_page() && (m.pressed(PadButton::L1) || m.pressed(PadButton::R1)))
-            return turn_to(app, (page_ + (m.pressed(PadButton::R1) ? 1 : kPages - 1)) % kPages);
+            return turn_to(app, (page_ + (m.pressed(PadButton::R1) ? 1 : tab_count_ - 1)) % tab_count_);
         if (on_tabs_) {
-            if (m.horizontal()) return turn_to(app, (page_ + m.horizontal() + kPages) % kPages, true);
+            if (m.horizontal()) return turn_to(app, (page_ + m.horizontal() + tab_count_) % tab_count_, true);
             if (m.vertical() > 0 || m.pressed(PadButton::Cross)) on_tabs_ = false;
             return;
         }
@@ -200,7 +203,7 @@ public:
         } else {
             page_header(app, ui, "SETTINGS", "GT4 R-Spec " GT4R_VERSION);
             float x = 20;
-            for (int i = 0; i < kPages; ++i) {
+            for (int i = 0; i < tab_count_; ++i) {
                 tabs_[i] = {x, 25, ui.tab_width(kNames[i]), 17};
                 ui.tab(x, 25, 17, kNames[i], i == page_, on_tabs_ && i == page_);
                 x += tabs_[i].w + 6;
@@ -238,7 +241,7 @@ private:
         l.place = sub ? "settings/" + std::to_string(page_) : std::string("settings");
         l.title = "Settings", l.tab = page_, l.side = "GT4 R-Spec " GT4R_VERSION;
         l.window = sub ? page_title_ : std::string(kNames[page_]);
-        if (!sub) l.tabs.assign(std::begin(kNames), std::end(kNames));
+        if (!sub) l.tabs.assign(std::begin(kNames), std::begin(kNames) + tab_count_);
         l.message = message_, l.bad = message_bad_;
         if (name_field_.active()) l.typing = "Type its name, then Enter", l.typed = name_field_.text + "_";
         if (job_ && job_->stage() != InstallJob::Stage::Planned) l.work = job_->stage() == InstallJob::Stage::Reading ? "Reading the archive" : "Installing", l.work_part = job_->progress();
@@ -1114,7 +1117,10 @@ private:
             else
                 rows_.info("Upload best laps", "only in the official builds"); // (cmake/scores_key.cmake)
             rows_.info("Your name there", Scoreboard::named(app) ? Scoreboard::player_name(app) + "  (set in Online battle)" : std::string("none yet: set it in Online battle"));
-            rows_.action("See the times", "Settings > Leaderboard", "open the list", [this, a] { turn_to(*a, kBoard); });
+            rows_.action("See the times", tab_count_ > kBoard ? "Settings > Leaderboard" : "every track's fastest laps", "open the list", [this, a] {
+                if (tab_count_ > kBoard) turn_to(*a, kBoard);
+                else a->push(make_leaderboard_screen(*a));
+            });
         }
         updates_rows(app);
         rows_.heading("This app");
@@ -1583,6 +1589,7 @@ private:
     int board_first_ = 0;              // where the list of tracks was scrolled to, and
     std::string board_back_;           // the track to select in it, for coming back to it
     std::string board_track_name_;     // the track whose times are shown (a sub-page's title)
+    int tab_count_ = kPages; // how many of them are shown
     UiRect tabs_[kPages];
     PageQuestion question_;
     std::vector<Known> discs_;
