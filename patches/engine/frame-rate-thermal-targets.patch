@@ -1,3 +1,5 @@
+From matt-pulsipher/GT3-revisited (1712062, 3460304, b2fe06b), onto a pin before online protocol 8: 90 and 120 fps targets, and thermal control that lowers the frame rate only for heat, never under 60. Drop this patch once the pinned engine includes them.
+
 diff --git a/src/app/frame_rate_choices.h b/src/app/frame_rate_choices.h
 new file mode 100644
 index 0000000..7171265

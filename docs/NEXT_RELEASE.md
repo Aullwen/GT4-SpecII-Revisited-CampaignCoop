@@ -158,7 +158,9 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - Faster start with large texture packs that are turned off, and larger sky pictures are accepted
 
 ### Graphics, Android and stability
-- **Android thermal control:** lowers the frame rate as the phone warms up and raises it again as it cools (Settings > Display, Automatic by default)
+- **Android thermal control:** lowers the frame rate as the phone warms up, never below 60 fps, and raises it again as it cools (Settings > Display, Automatic by default)
+- **Frame rate target:** 30, 60, 90 or 120 fps, or Unlimited (Settings > Display)
+- **Faster menus:** the menus do less work for each picture
 - **Android disc picker:** your disc choice is kept if Android restarts the game while Files is open
 - Fixed a crash at the start of a race with OpenGL ES on Mesa drivers
 - Fixed tire spray with Vulkan, and lighting on Android and Quest
