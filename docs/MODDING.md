@@ -123,8 +123,9 @@ down with the revs and crossfades between neighbours ([formats/sound.md](formats
 Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
 them in `sound/`.
 
-**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file: its engine, exhaust, turbo, blow-off valve, gears
-and backfire, all inside the car's mod. The rest of this section is about the game's own numbered banks and shared effects.
+**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file (GT4 R-Spec 1.2.0 and later): its engine, exhaust,
+turbo spool, gear whine, blow-off valve and backfire, all inside the car's mod. The rest of this section is about the
+game's own numbered banks and shared effects.
 
 **A numbered sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
 
@@ -347,6 +348,8 @@ tbk_3 = 12500                          ; credits, optional
   without the parts in `stock`.
 
 ### [sounds]: a car's own sounds
+
+**Needs GT4 R-Spec 1.2.0 or later.** Older versions ignore this section and play the car's usual sounds.
 
 Files in the car's own mod, so they are in its zip and change no other car. Each key is optional; one left out keeps the
 usual sound. In a car pack each car names its own files, and cars may share one.
