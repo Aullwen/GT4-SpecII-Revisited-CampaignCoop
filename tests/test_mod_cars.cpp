@@ -426,8 +426,10 @@ TEST(mod_car_parts_in_the_menus) {
     CHECK(ask("isHavingParts", 20, 3) == 1 && ask("isHavingParts", 3, 3) == 1 && ask("isHavingParts", 20, 1) == 0);
 
     // The dealer's tune shop: the page's own question for every part.
+    press({menu::Key::Accept});
     for (int i = 0; i < 6 && page() != "TopRoot"; ++i) press({menu::Key::Cancel});
     CHECK(page() == "TopRoot");
+    if (page() != "TopRoot") return;
     map("DealerItaly");
     press({menu::Key::Accept, menu::Key::Accept});
     CHECK(page() == "DealerRoot" && rt->current_page()->child("Tuner"));
