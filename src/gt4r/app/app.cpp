@@ -586,6 +586,7 @@ std::string App::open_disc(const std::string& path) {
     gt3r::flight_recorder::record("screen", "clear (another disc)");
     gt3r::clear_screens(pending_); // (above the stack's: first)
     gt3r::clear_screens(screens_);
+    left_game_at_.clear();
     if (audio_) audio_->stop_music(); // (it streams from the disc being closed)
     forget_disc_music();
     course_ahead_.forget();

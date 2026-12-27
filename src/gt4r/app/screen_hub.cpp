@@ -149,6 +149,7 @@ private:
             case 5: app.push(make_menu_viewer(app)); break;
             case 6: app.push(make_race_screen(app)); break;
             case 7: app.push(make_game_screen(app)); break;
+            case 33: app.push(make_game_screen_at(app, app.left_game_at())); break;
             case 32: app.push(make_suspended_screen(app)); break;
             case 26: app.push(make_quick_race_screen(app)); break;
             case 30: app.push(make_event_creator_screen(app)); break;
@@ -197,7 +198,11 @@ private:
         std::vector<int> actions[3];
         for (const Item& item : items_) {
             if (item.action == 4) {
-                v.number["exit"] = 1, v.text["exit_tip"] = item.label + ".   " + item.help;
+                v.number["exit"] = 1, v.text["exit_tip"] = "Exit Game";
+                continue;
+            }
+            if (item.action == 33) {
+                v.number["back"] = 1, v.text["back_tip"] = "Go Back";
                 continue;
             }
             for (const Tile& t : kTiles) {
@@ -215,6 +220,7 @@ private:
         v.text["message"] = error, v.number["message_bad"] = 1;
         for (const RspecFace::Act& a : native_.update(app, dt, std::move(v))) {
             if (a.verb == "exit") return 4;
+            if (a.verb == "return") return 33;
             const int g = a.list.size() == 6 && a.list.rfind("tiles", 0) == 0 ? a.list[5] - '0' : -1;
             if (g >= 0 && g < 3 && a.index >= 0 && size_t(a.index) < actions[g].size()) return actions[g][size_t(a.index)];
         }
@@ -283,6 +289,8 @@ private:
             items_.push_back({"Save editor", "", "Change a saved game: credits, the garage, licenses, events and more. The save as it was is kept.", 22});
             items_.push_back({"Discs...", "", "Your disc library: switch to another disc, or add one.", 25});
             items_.push_back({"Developer tools", "", "Viewers for the disc's cars, courses, menu pages and files, and a race set up by hand.", 23});
+            if (!app.left_game_at().empty())
+                items_.push_back({"Go back", "", app.left_game_at() == "gtmode" ? "Back to Gran Turismo mode's map." : "Back to the game's title.", 33});
 #if !defined(SDL_PLATFORM_IOS) // (iOS apps do not quit themselves: the app switcher closes them)
             items_.push_back({"Quit", "", "Leave GT4 R-Spec.", 4});
 #endif

@@ -180,6 +180,8 @@ void RspecFace::picture(const menu::LiveWidget& face, const SDL_FRect& at) {
 void RspecFace::render(App& app, Ui& ui) {
     ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
     if (!menus_ || !painter_) return;
+    if (menu::Project* project = menus_->project(); project && !project->has_own_image(rspec::kExitPicture) && menus_->current_page())
+        if (const gt3r::Tex1::Image* sign = project->image(menus_->current_page()->name, rspec::kSignPicture)) project->add_image(rspec::kExitPicture, rspec::exit_picture(*sign));
     tracks_.clear(), hints_.clear(), ui_ = &ui, app_ = &app;
     painter_->draw(*menus_, (ui.width() - 640 * kPage) / 2, kPage);
     ui_ = nullptr;

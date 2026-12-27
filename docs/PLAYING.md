@@ -43,7 +43,8 @@ language, and the options' Language changes it.
    the title), *Quick race*, *Saved games*, *Settings*, *Controls*, *Mods*, the *Car database*, the *Save editor*, *Discs...* (the disc library: switch to
    another disc, or add one), *Developer tools* (viewers of the disc's cars, courses, menu pages and files, *Drive*, a
    race set up by hand, and *Resolution beside the frame rate*: the counter shows the 3D resolution too, the dynamic
-   resolution's now) and *Quit*. *Settings > Disc & saves > Starts in* opens the home screen first.
+   resolution's now). The green sign goes back to the game where you left it (its title or Gran Turismo mode's map, the saved game
+   loaded again) and the red one with a cross exits the game. *Settings > Disc & saves > Starts in* opens the home screen first.
    The home screen and the app's own pages take a pad, the keyboard and the mouse (a click chooses, the
    wheel scrolls, the right button goes back) and a touch screen (a tap chooses; **< Back** at the top left of Settings, Controls,
    Saved games, the Save editor and Developer tools goes back, **< Back to game** where the page was opened from the game's).
