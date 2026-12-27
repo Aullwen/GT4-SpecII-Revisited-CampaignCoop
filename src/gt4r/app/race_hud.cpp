@@ -16,7 +16,6 @@
 #include "gt4r/menu/image_pack.h"
 #include "gt4r/menu/text_table.h"
 
-#include <initializer_list>
 #include <optional>
 
 #include <algorithm>
@@ -408,19 +407,6 @@ struct RaceHud::Impl {
         const float w = text_width(f, text);
         draw_text(f, x, y, flags, color, opacity, text, w > room && w > 0 ? room / w : 1);
     }
-    void gt7_poly(std::initializer_list<SDL_FPoint> pts, u8 r, u8 g, u8 b, float alpha) {
-        std::vector<SDL_Vertex> v;
-        auto it = pts.begin();
-        if (pts.size() < 3) return;
-        const SDL_FPoint p0 = *it++;
-        SDL_FPoint prev = *it++;
-        for (; it != pts.end(); ++it) {
-            v.insert(v.end(), {vertex(p0.x, p0.y, r, g, b, alpha), vertex(prev.x, prev.y, r, g, b, alpha),
-                               vertex(it->x, it->y, r, g, b, alpha)});
-            prev = *it;
-        }
-        triangles(v);
-    }
     void gt7_rev_segments(float x, float y, float w, const HudState& s) {
         const float lit = race::rev_bar_fraction(s.rpm, s.red_line);
         const int n = 40;
@@ -439,9 +425,7 @@ struct RaceHud::Impl {
         return std::to_string(std::clamp(s.gear, 1, 9));
     }
     void gt7_cluster(const HudState& s, float cx, float top, float w, float h, int digits) { // (`digits`: the figures' size, %)
-        const float o = s.opacity, x0 = cx - w / 2, x1 = cx + w / 2;
-        gt7_poly({{x0 + 14, top}, {x1 - 14, top}, {x1, top + 20}, {x1 - 8, top + h}, {x0 + 8, top + h}, {x0, top + 20}},
-                 8, 10, 14, o * 0.72f);
+        const float o = s.opacity, x0 = cx - w / 2; // (nothing behind the gauges: the road shows through)
         gt7_rev_segments(x0 + 14, top - 7, w - 28, s);
         const FontSpec big = font("FC_48", digits);
         std::string speed = speed_text(s);
@@ -511,15 +495,15 @@ struct RaceHud::Impl {
             fill({262, ty, 116, 25}, 16, 20, 28, o * 0.78f);
             draw_text(font("hn_20R", 110), 320, ty + 19, kCentered, kGt7White, o,
                       race::format_lap_time(s.lap_ms >= 0 ? s.lap_ms : s.total_ms));
-            // Best and last lap, small dark rows under the map (GT7's sector box place).
+            // Best and last lap (a long race's: the race's time), small dark rows under the map; above an online race's list of players.
             auto row = [&](float y, const char* label, s64 ms) {
                 fill({R + 498, y, 128, 18}, 10, 12, 16, o * 0.66f);
                 draw_text(font("hm_16", 72, 1), R + 504, y + 13, 0, kTextGray, o, label);
                 draw_text(font("hn_20R", 82), R + 620, y + 14, kEndsAtPen, kGt7White, o, race::format_lap_time(ms));
             };
-            row(126, "BEST", s.best_ms);
-            row(146, "LAST", s.last_ms);
-            if (s.total_display) row(166, "TOTAL", s.total_ms);
+            row(120, "BEST", s.best_ms);
+            if (s.total_display) row(139, "TOTAL", s.total_ms);
+            else row(139, "LAST", s.last_ms);
         }
         draw_gt7_leaderboard(s);
         {
@@ -548,7 +532,7 @@ struct RaceHud::Impl {
             last_place = st->place;
             if (st->player) {
                 fill({L + 14, y, 158, 17}, 240, 242, 245, o * 0.95f);
-                fill({L + 172, y, 52, 17}, 214, 0, 16, o * 0.95f);
+                if (st->gap_ms > 0) fill({L + 172, y, 52, 17}, 214, 0, 16, o * 0.95f);
             } else {
                 fill({L + 14, y, 158, 17}, 12, 15, 20, o * 0.62f);
             }
@@ -619,7 +603,6 @@ struct RaceHud::Impl {
     }
     void draw_gt7_driver(const HudState& s) {
         const float o = s.opacity;
-        gt7_poly({{96, 352}, {544, 352}, {556, 458}, {84, 458}}, 8, 10, 14, o * 0.55f);
         gt7_cluster(s, 320, 344, 146, 50, 50);
         const float unit = mph ? 2.2369363f : 3.6f;
         const int steps = std::clamp(int(s.top_speed * 1.1f / 22.2222f) + 1, 2, 4);

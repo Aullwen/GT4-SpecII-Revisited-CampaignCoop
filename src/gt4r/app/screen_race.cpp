@@ -3556,12 +3556,13 @@ public:
         const double len = world_->lap_length();
         const auto along = [&](size_t i) {
             const int counter = flow.car(i).counter;
-            return double(counter) * len + cars[i].course_v - (counter == 0 && cars[i].course_v > len * 0.5 ? len : 0.0); // (short of the line on the grid)
+            // (short of the line on the grid; the first crossing brings no lap)
+            return double(std::max(counter, 1)) * len + cars[i].course_v - (counter == 0 && cars[i].course_v > len * 0.5 ? len : 0.0);
         };
         const size_t n = std::min(cars.size(), flow.car_count());
-        double lead = -1e30;
-        for (size_t i = 0; i < n; ++i) lead = std::max(lead, along(i));
-        if (n > 0) live_gaps_.update(flow.time_ms(), lead);
+        std::vector<double> at(n);
+        for (size_t i = 0; i < n; ++i) at[i] = along(i);
+        live_gaps_.update(flow.time_ms(), at);
         for (const size_t car : flow.order()) {
             if (car >= n) continue;
             HudState::Standing st;
@@ -3569,7 +3570,7 @@ public:
             st.name = car_short_name(car);
             // (finished cars by their times)
             const size_t first = flow.order().front();
-            st.gap_ms = car == first ? 0 : flow.car(car).finished && flow.car(first).finished ? flow.run_ms(car) - flow.run_ms(first) : live_gaps_.gap(along(car));
+            st.gap_ms = car == first ? 0 : flow.car(car).finished && flow.car(first).finished ? flow.run_ms(car) - flow.run_ms(first) : live_gaps_.gap(at[car]);
             st.player = car == target;
             h.standings.push_back(std::move(st));
         }
