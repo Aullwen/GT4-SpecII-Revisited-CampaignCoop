@@ -167,7 +167,6 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 ### To do before publishing
 
-- [ ] Restore the `[parts]` and `[sounds]` sections of `docs/MODDING.md`: the merge `bb20fabc` dropped them (the code is there). They are in `df068b93`
 - [ ] Set the version in `CMakeLists.txt` (still 1.1.1)
 - [ ] Update the live relay (arch-build) to the one built from `ReSpecII`: without it races of this version cannot be watched. It interrupts open lobbies, so only on sx's word
 - [ ] Set the relays' `latest` and `min_online` to the new version

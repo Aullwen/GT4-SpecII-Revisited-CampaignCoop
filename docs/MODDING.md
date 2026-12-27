@@ -123,7 +123,11 @@ down with the revs and crossfades between neighbours ([formats/sound.md](formats
 Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
 them in `sound/`.
 
-**A car's own sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
+**For one mod car, use [`[sounds]`](#sounds-a-cars-own-sounds)** in its car file (GT4 R-Spec 1.2.0 and later): its engine, exhaust,
+turbo spool, gear whine, blow-off valve and backfire, all inside the car's mod. The rest of this section is about the
+game's own numbered banks and shared effects.
+
+**A numbered sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
 
 ```text
 my_sound/
@@ -287,6 +291,90 @@ reverse = 3.4
 front = 225/40R18       ; rear = ..., or size = ... for both; width and aspect in steps of 5
 grip_pct = 105          ; the grip of its tires as sold
 ```
+
+### [parts]: the parts a car comes with and can buy
+
+Without this section a car has its donor's parts, as sold and in the tune shop. With it you say exactly what it gets:
+
+```ini
+[parts]
+stock = muf_racing, tbk_2, tir_s2      ; fitted when the car is bought; every other kind of part stays the donor's
+shop = muf_*, tbk_*, bkt_racing, tir_* ; what the tune shop sells, and nothing else
+donor = supra_rz_97                    ; optional: a disc car whose parts are used where the donor has none
+
+[parts.prices]
+tbk_3 = 12500                          ; credits, optional
+```
+
+| Key | What it does |
+|---|---|
+| `stock` | the parts on the car as sold. The owner has them from the start |
+| `shop` | the whole list the tune shop sells. `all`: the donor's (as when left out), `none`: nothing. `all, tbk_5` adds to the donor's |
+| `not_sold` | parts taken out of that list |
+| `donor` | where a part named above comes from when the car's own donor has none |
+| `[parts.prices]` | a part's own price: up to 65535 (`nat_*` and `tbk_*` up to 99999999) |
+
+| Shop page | Parts |
+|---|---|
+| Exhaust | `muf_sports` `muf_semi_racing` `muf_racing` |
+| Brakes | `bkt_racing` `bbl_on` (brake balance controller) |
+| Engine | `nat_1` `nat_2` `nat_3` (NA tune) `ptp_on` (port polish) `egb_on` (balancing) `dsp_on` (displacement) `cpu_on` (computer) `nos_on` (nitrous) |
+| Drivetrain | `tms_close` `tms_super_close` `tms_variable` `clt_high` `clt_twin` `clt_triple` `fly_light` `fly_cr_mo` `fly_light_cr_mo` `lsd_1` `lsd_15` `lsd_2` `lsd_variable` `lsd_ayc` `prp_on` (carbon propeller shaft) |
+| Turbo | `tbk_1` .. `tbk_5` `icl_sports` `icl_racing_big` `spc_on` (supercharger, Spec II) |
+| Suspension | `sus_sports` `sus_semi_racing` `sus_racing` `sus_original` |
+| Tires | `tir_n1` .. `tir_n3` `tir_s1` .. `tir_s3` `tir_r1` .. `tir_r5` `tir_dirt` `tir_snow` (front and rear together) |
+| Other | `wtr_1` `wtr_2` `wtr_3` (weight reduction) `vcd_on` (variable center differential) `rig_on` (body stiffness) |
+
+`sms_on` and `tcs_on` (the driving aids) can be named too. In `shop` and `not_sold`, `muf_*` means every muffler and
+`tir_s*` the numbered ones, `tir_s1` to `tir_s3`; in `stock`,
+`muf_stock` means the standard one, or none.
+
+- A maker's own tune shop never lists `tbk_5` and `sus_original`: Spec II sells those at the tuners' shops only.
+- The standard parts are always the car's: they cost nothing and are not listed. Standard tires are parts like any other,
+  so `shop` must name them to sell them.
+- `stock` may name an NA tune, a turbo kit and a supercharger together (`stock = nat_2, tbk_3, spc_on`): the car comes with all
+  of them and their power gains multiply. Naming only some of them takes the donor's other kits off; a turbo the donor has from the factory stays.
+- The tune shop still fits one of the three at a time, as the game's own page does: an owner who buys or refits one there loses
+  the others. To keep a combination, leave `nat_*`, `tbk_*` and `spc_on` out of `shop`.
+- With a `wtr_2` in `stock`, `wtr_1` is done already and is not sold.
+- `[drivetrain]`, `[raw.GEAR]` and the like write the standard part. If `stock` fits another gearbox, that one's own ratios are used.
+- Parts from `donor` keep that car's figures (springs and brakes are scaled with this car's weight), so choose a car of a
+  similar size. Tires are never taken from another car.
+- A name the game does not know, or a part neither donor has, is passed over with a warning in the log and in `gt4tool modcar`.
+- The save editor, the Car database, races and online use the same list. Online, a car with a part its file does not allow is
+  refused. Cars already in a garage keep the parts they have.
+- Not possible yet: your own figures for one stage of a part (except with `[raw.<TABLE>.<n>]`), a price for `rig_on`, and taking
+  the shop's services (oil change, rigidity refresh) away. The dealer's power and weight figures are the engine's and the body's,
+  without the parts in `stock`.
+
+### [sounds]: a car's own sounds
+
+**Needs GT4 R-Spec 1.2.0 or later.** Older versions ignore this section and play the car's usual sounds.
+
+Files in the car's own mod, so they are in its zip and change no other car. Each key is optional; one left out keeps the
+usual sound. In a car pack each car names its own files, and cars may share one.
+
+```ini
+[sounds]
+engine = sounds/engine.engn          ; banks of loops by revs (below)
+exhaust = sounds/exhaust.engn
+exhaust_3 = sounds/exhaust_race.engn ; optional: with the sports (_1), semi-racing (_2) or racing (_3) muffler fitted
+turbo = sounds/whistle.wav           ; the turbo's whistle, a loop
+blow_off = sounds/bov.wav            ; the blow-off valve, played once
+gear_whine = sounds/straight_cut.wav ; the gears' whine, a loop
+backfire = sounds/pop.wav            ; the exhaust's pop (backfire), played once
+backfire_2 = sounds/pop2.wav         ; optional: a second pop; each time the game plays one of the two by chance
+```
+
+- `turbo`, `blow_off`, `gear_whine` and `backfire` are WAV, FLAC, Ogg or MP3 files of up to 20 seconds and 8 MB. The game changes the
+  whistle's and the whine's pitch with the turbo and the speed; record or cut them so that the end runs into the start.
+- `engine` and `exhaust` are banks made from WAV loops, each file named by its revs ([Sound packs](#sound-packs)):
+  `python3 tools/soundpack.py bank my_sound/exhaust mods/my_mod/sounds/exhaust.engn --fade 40`
+- The whistle and the valve need a turbo: the donor's, or one in `[parts] stock`. `gear_whine` makes any gearbox whine.
+- The pop is heard when the exhaust spits a flame. How often that happens is the game's own rule (more power and a
+  turbo make it likelier, a weak car never does it); `backfire` changes the sound only.
+- On Spec II your own car's whistle and valve are heard from the in-car views only: the disc's mix has them at 0 in the chase view.
+- `[sounds]` wins over `[powertrain] sound_id`. A file that is missing or cannot be read gives a warning and the usual sound.
 
 ### [dealer]
 
@@ -537,7 +625,7 @@ same with braking. This moves the model only: it does not change downforce.
 
 ### Keys this game ignores
 
-`[arcade]`, `[sound]` and `[reference]` are accepted and ignored: they are GT3 Revisited's or
+`[arcade]`, `[sound]` (not `[sounds]`) and `[reference]` are accepted and ignored: they are GT3 Revisited's or
 the checking tool's. `[dealer] picture_paint` is accepted and ignored too.
 
 ### Checking a car
@@ -547,7 +635,7 @@ gt4tool modcar game.iso mods/my_mod
 ```
 
 It loads the mod's cars as the game does and prints each car's weight, power, gears and tires as the race builds them,
-next to its donor's, with any error. Add `disc:<label>` arguments to compare disc cars too. `gt4tool cardb <disc> <label>
+next to its donor's, the parts it comes with and the tune shop sells, and whether its sounds play, with any error. Add `disc:<label>` arguments to compare disc cars too. `gt4tool cardb <disc> <label>
 [specs | curve | parts | events]` prints a car's database rows.
 
 ### Exporting a disc car
@@ -783,13 +871,14 @@ beside the save, in `<save>.modevents`.
 ## Mods online
 
 - **Mod cars travel.** In an online lobby, a player who lacks another player's mod car, but has its donor, receives the
-  car's file and pictures. They are checked and installed as a mod of their own, `mods/dl-<number>/`. Anything the car
+  car's file, its pictures and its `[sounds]`. They are checked and installed as a mod of their own, `mods/dl-<number>/`. Anything the car
   file sets, such as `[model] exhaust` or `driver = no`, comes with it.
 - **Exported disc cars are never sent** (see [Exporting a disc car](#exporting-a-disc-car)).
 - **The host's car rules apply to mod cars too**: the power limit, garage cars, allowed tires and the Nitrous rule.
 - **Mod courses are not offered online.** The lobby's course list is the disc's.
-- `files/` mods and texture packs are each player's own: they are not sent or checked. So a mod car's own engine sound
-  does not travel with it: a player without the mod hears no engine from that car.
+- `files/` mods and texture packs are each player's own: they are not sent or checked. So a `sound_id` of
+  your own does not travel: a player without the mod hears no engine from that car. `[sounds]` files do; the banks must end in
+  `.engn`.
 
 ---
 
