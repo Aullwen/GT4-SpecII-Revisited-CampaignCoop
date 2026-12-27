@@ -30,6 +30,7 @@ std::vector<race::CarState> cars_at(int step, size_t cars) {
         c.forward = {std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
         c.right = {std::cos(yaw), 0, -std::sin(yaw)};
         c.up = {c.forward.y * c.right.z - c.forward.z * c.right.y, c.forward.z * c.right.x - c.forward.x * c.right.z, c.forward.x * c.right.y - c.forward.y * c.right.x};
+        if (i != 1) c.right = {-c.right.x, -c.right.y, -c.right.z}; // (as the simulation's: right against up x forward; one the other way)
         c.velocity = {speed * c.forward.x, speed * c.forward.y, speed * c.forward.z};
         c.speed = speed, c.engine_rpm = 5000 + 1500 * std::sin(float(step) * 0.05f), c.gear = 3 + step / 200 % 3;
         c.throttle = 0.8f, c.steer = 0.1f * std::sin(float(step) * 0.03f);
@@ -117,7 +118,7 @@ TEST(shown_race_counts_the_same) {
     race::FlowSetup fs;
     fs.start = race::StartType::None, fs.laps = 2, fs.lap_length = kLap;
     race::RaceFlow live(fs, cars_at(0, kCars));
-    race::ShownRaceRecorder rec(kCars);
+    race::ShownRaceRecorder rec(kCars, {1000, 96u << 20}); // (the whole race at once, not a step at a time: its chunks may wait)
     for (int s = 0; s < kSteps; ++s) {
         const std::vector<race::CarState> cars = cars_at(s, kCars);
         const race::RaceFlow::Events ev = live.step(cars);
@@ -130,7 +131,7 @@ TEST(shown_race_counts_the_same) {
         rec.push(cars, {});
     }
     const std::shared_ptr<race::ShownRace> kept = rec.finish();
-    CHECK(kept && kept->events.size() == kCars - 1);
+    CHECK(kept && !kept->cut_short && kept->steps == u32(kSteps) && kept->events.size() == kCars - 1);
     if (!kept) return;
     race::RaceFlow again(fs, cars_at(0, kCars));
     size_t event = 0, step = 0;

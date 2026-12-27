@@ -2172,9 +2172,9 @@ public:
         static const bool debug = SDL_getenv("GT4R_NET_DEBUG") != nullptr;
         if (!debug || seeking_ || step % 30 != 0) return;
         for (size_t i = 0; i < cars.size(); ++i)
-            LOG_INFO("Shown %s: step %zu car %zu at %.3f %.3f %.3f, %.2f km/h, gear %d, %.0f rpm, lap %d, place %d, last %lld ms", what, step, i, double(cars[i].position.x),
+            LOG_INFO("Shown %s: step %zu car %zu at %.3f %.3f %.3f, %.2f km/h, gear %d, %.0f rpm, lap %d, place %d, last %lld ms, right %.4f %.4f %.4f, up %.4f %.4f %.4f", what, step, i, double(cars[i].position.x),
                      double(cars[i].position.y), double(cars[i].position.z), double(cars[i].speed) * 3.6, cars[i].gear, double(cars[i].engine_rpm), flow.car(i).laps_done, int(flow.place(i)),
-                     (long long)flow.car(i).last_lap_ms);
+                     (long long)flow.car(i).last_lap_ms, double(cars[i].right.x), double(cars[i].right.y), double(cars[i].right.z), double(cars[i].up.x), double(cars[i].up.y), double(cars[i].up.z));
     }
     void note_shown_finish(size_t car, s64 units, s64 best_ms) {
         recorder_->event({race::ShownEvent::Kind::Finish, 0, u8(car), units, best_ms});

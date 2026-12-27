@@ -600,7 +600,7 @@ with `GT4R_RACE="replay_file=<path>"` through the course's replay cameras; each 
 step, its pit stop's stage and whether it was a ghost. The race thread copies each step's states into a chunk of 60 steps; a
 thread of its own packs the full chunks, so the race never waits: when 16 chunks wait or the packed ones pass 96 MiB the
 recording stops there and the replay says so. Nothing is sent and nothing is written before the race is left. A chunk
-holds, car by car, each field as a column of whole numbers (places 1/4096 m, the body's turn as a quaternion in 1/32768, the
+holds, car by car, each field as a column of whole numbers (places 1/4096 m, the body's turn as a quaternion in 1/32768 and whether its right is mirrored (the simulation's is), the
 wheels' centers from the body's place along its axes; the course distance bit for bit), the first or second differences as
 variable-length numbers, deflated; each is read on its own. Beside them: the finishes as their owners timed them, the cars
 that left and a lost connection, each at its step; each player's name, car, donor (a mod car's) and row of the results.

@@ -29,8 +29,16 @@ float back(s32 v, float k) { return float(v) / k; }
 struct Quat {
     float w = 1, x = 0, y = 0, z = 0;
 };
-// The turn whose axes are the body's (right, up, forward the rotated x, y, z).
-Quat turn_of(const CarState& c) {
+float dot3(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+// The body's right points against up x forward: the simulation's cars' does (sim::Session).
+bool mirrored(const CarState& c) {
+    const Vec3 &u = c.up, &f = c.forward;
+    return dot3(c.right, {u.y * f.z - u.z * f.y, u.z * f.x - u.x * f.z, u.x * f.y - u.y * f.x}) < 0;
+}
+Vec3 against(const Vec3& v) { return {-v.x, -v.y, -v.z}; }
+// The turn whose axes are the body's (right, up, forward the rotated x, y, z), its right turned about where it is mirrored.
+Quat turn_of(CarState c) {
+    if (mirrored(c)) c.right = against(c.right);
     const float m00 = c.right.x, m10 = c.right.y, m20 = c.right.z, m01 = c.up.x, m11 = c.up.y, m21 = c.up.z, m02 = c.forward.x, m12 = c.forward.y, m22 = c.forward.z;
     Quat q;
     if (const float t = m00 + m11 + m22; t > 0) {
@@ -59,7 +67,6 @@ void set_axes(CarState& c, Quat q) {
     c.up = {2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)};
     c.forward = {2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)};
 }
-float dot3(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 using Row = std::array<s32, kColumns>;
 
@@ -77,6 +84,7 @@ Row row_of(const CarState& c, const ShownExtra& e) {
     auto flag = [&](bool on) { flags |= u32(on) << bit++; };
     flag(c.clutch_closed), flag(c.brake_lamps), flag(c.reverse_lamps), flag(c.landed), flag(c.body_placed), flag(c.jolt), flag(c.nod_given), flag(c.rolling);
     for (const WheelState& w : c.wheels) flag(w.on_ground), flag(w.ground_given);
+    flag(mirrored(c));
     put(s32(flags));
     put(whole(c.throttle, kPedal)), put(whole(c.brake, kPedal)), put(whole(c.steer, kPedal));
     for (float v : c.flaps) put(whole(v, kUnit));
@@ -112,6 +120,7 @@ void read_row(const Row& r, CarState& c, ShownExtra& e) {
     auto flag = [&] { return (flags >> bit++ & 1) != 0; };
     c.clutch_closed = flag(), c.brake_lamps = flag(), c.reverse_lamps = flag(), c.landed = flag(), c.body_placed = flag(), c.jolt = flag(), c.nod_given = flag(), c.rolling = flag();
     for (WheelState& w : c.wheels) w.on_ground = flag(), w.ground_given = flag();
+    if (flag()) c.right = against(c.right);
     c.throttle = back(get(), kPedal), c.brake = back(get(), kPedal), c.steer = back(get(), kPedal);
     for (float& v : c.flaps) v = back(get(), kUnit);
     for (float& v : c.speed_parts) v = back(get(), kUnit);
