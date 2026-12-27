@@ -328,6 +328,7 @@ tbk_3 = 12500                          ; credits, optional
 `tir_s*` the numbered ones, `tir_s1` to `tir_s3`; in `stock`,
 `muf_stock` means the standard one, or none.
 
+- A maker's own tune shop never lists `tbk_5` and `sus_original`: Spec II sells those at the tuners' shops only.
 - The standard parts are always the car's: they cost nothing and are not listed. Standard tires are parts like any other,
   so `shop` must name them to sell them.
 - One of `nat_`, `tbk_` and `spc_` at a time, as in the shop: naming one in `stock` takes the donor's others off.

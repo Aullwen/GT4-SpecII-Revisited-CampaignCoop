@@ -9,8 +9,10 @@
 #include "gt4r/formats/db/car_parts.h"
 #include "gt4r/formats/db/mod_car_parts.h"
 #include "gt4r/formats/db/mod_cars.h"
+#include "gt4r/menu/car_database.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/program_tables.h"
+#include "gt4r/menu/save_editor.h"
 #include "gt4r/script/adc.h"
 #include "gt4r/save/game_data.h"
 #include "gt4r/race/mod_car_body.h"
@@ -295,7 +297,7 @@ TEST(mod_car_rows) {
 namespace {
 
 // The game's menus on the disc with the mods' cars of `list` (the file layer's mods/.cars).
-std::unique_ptr<menu::Runtime> menus_with(Disc& d, std::shared_ptr<const std::string> list) {
+menu::Runtime::Config menus_config(Disc& d) {
     menu::Runtime::Config config;
     config.language = "US";
     config.list = [&d](const std::string& folder) {
@@ -314,13 +316,17 @@ std::unique_ptr<menu::Runtime> menus_with(Disc& d, std::shared_ptr<const std::st
     config.region = d.info().region, config.product = d.info().product;
     if (const std::vector<std::string> langs = menu::project_languages(config.list, "boot"); !langs.empty() && std::find(langs.begin(), langs.end(), config.language) == langs.end())
         config.language = std::find(langs.begin(), langs.end(), d.info().language) != langs.end() ? d.info().language : langs[0];
-    return std::make_unique<menu::Runtime>(
-        [&d, list](const std::string& path) -> std::optional<Bytes> {
-            if (path == "mods/.cars") return Bytes(list->begin(), list->end());
-            const gt3r::Volume::Entry* e = d.volume().find(path);
-            return e ? std::optional<Bytes>(d.volume().read(*e)) : std::nullopt;
-        },
-        config);
+    return config;
+}
+menu::FileReader menus_reader(Disc& d, std::shared_ptr<const std::string> list) {
+    return [&d, list](const std::string& path) -> std::optional<Bytes> {
+        if (path == "mods/.cars") return Bytes(list->begin(), list->end());
+        const gt3r::Volume::Entry* e = d.volume().find(path);
+        return e ? std::optional<Bytes>(d.volume().read(*e)) : std::nullopt;
+    };
+}
+std::unique_ptr<menu::Runtime> menus_with(Disc& d, std::shared_ptr<const std::string> list) {
+    return std::make_unique<menu::Runtime>(menus_reader(d, std::move(list)), menus_config(d));
 }
 std::unique_ptr<menu::Runtime> menus_with(Disc& d, std::string list) { return menus_with(d, std::make_shared<const std::string>(std::move(list))); }
 
@@ -370,6 +376,112 @@ TEST(mod_car_at_its_dealer) {
     for (const std::string& line : rt->log())
         if (line.find("script error") != std::string::npos) clean = false, std::printf("  %s\n", line.c_str());
     CHECK(clean);
+}
+
+// [parts] through the menus: bought at its dealer with the parts it comes with, the tune shop's page asked for every part
+// (as it builds its list), an exhaust bought there; the Car database and the save editor list the same parts.
+TEST(mod_car_parts_in_the_menus) {
+    Disc* disc = gt4_disc();
+    if (!disc) SKIP("no Gran Turismo 4 disc");
+    const auto list = std::make_shared<const std::string>(
+        write_car("gt4r_test_alfa_26.ini", "[car]\nlabel = gt4r_test_alfa_26\nname = Alfa Test `26\nmaker = Alfa Romeo\nprice = 23456\ndonor = _147_20_twinspark_02\n"
+                                           "[parts]\nstock = muf_racing, sus_racing, wtr_1, tir_s2, rig_on\nshop = muf_sports, wtr_*, tir_s3\n[parts.prices]\nmuf_sports = 4321\n"));
+    std::unique_ptr<menu::Runtime> rt = menus_with(*disc, list);
+    auto press = [&](std::initializer_list<menu::Key> keys) {
+        for (menu::Key k : keys) rt->key(k), rt->settle();
+    };
+    auto page = [&] { return rt->current_page() ? rt->current_page()->name : std::string(); };
+    auto map = [&](const char* place) { rt->set_focus(*rt->current_page(), rt->current_page()->child("ScrollWindow")->child("clip")->child("space")->child(place)); };
+    menu::GameState& game = rt->game();
+    game.card.has_game_data = true, game.username = "Player", game.money = 500000;
+    rt->boot();
+    rt->start_project(rt->first_project());
+    rt->settle();
+    if (page() == "MovieRoot") press({menu::Key::Start});
+    CHECK(rt->finished() && rt->advance());
+    rt->settle();
+    press({menu::Key::Down, menu::Key::Accept});
+    CHECK(rt->finished() && rt->wanted_project() == "gtmode" && rt->advance());
+    rt->settle();
+    map("DealerItaly");
+    press({menu::Key::Accept});
+    const script::Value carlist = rt->vm().lookup("GTmodeProject::NewCarData::alfaromeo_carlist");
+    CHECK(page() == "NationRoot" && carlist.items() && carlist.items()->back().as_string() == "gt4r_test_alfa_26");
+    if (!carlist.items()) return;
+    press({menu::Key::Accept, menu::Key::Accept});
+    for (size_t i = 0; i + 1 < carlist.items()->size(); ++i) press({menu::Key::Right});
+    press({menu::Key::Accept, menu::Key::Accept, menu::Key::Accept, menu::Key::Right, menu::Key::Accept});
+    CHECK(page() == "GetCarRoot" && game.garage.size() == 1);
+    if (game.garage.empty()) return;
+    press({menu::Key::Accept}); // (driven)
+    CHECK(game.riding_car == 0 && game.money == 500000 - 23456);
+
+    script::Vm& vm = rt->vm();
+    const script::Value riding = vm.attribute(vm.attribute(vm.lookup("game"), "garage"), "riding_car");
+    auto ask = [&](const char* what, int type, int category = -1) {
+        const script::Value a[2] = {script::Value::integer(type), script::Value::integer(category)};
+        return vm.call(vm.attribute(riding, what), std::span<const script::Value>(a, category < 0 ? 1 : 2)).i;
+    };
+    CHECK(ask("getEquipedParts", 20) == 3 && ask("getEquipedParts", 3) == 3 && ask("getEquipedParts", 25) == 4);
+    CHECK(ask("isHavingParts", 20, 3) == 1 && ask("isHavingParts", 3, 3) == 1 && ask("isHavingParts", 20, 1) == 0);
+
+    // The dealer's tune shop: the page's own question for every part.
+    for (int i = 0; i < 6 && page() != "TopRoot"; ++i) press({menu::Key::Cancel});
+    CHECK(page() == "TopRoot");
+    map("DealerItaly");
+    press({menu::Key::Accept, menu::Key::Accept});
+    CHECK(page() == "DealerRoot" && rt->current_page()->child("Tuner"));
+    if (page() != "DealerRoot") return;
+    rt->set_focus(*rt->current_page(), rt->current_page()->child("Tuner")), rt->settle();
+    press({menu::Key::Accept});
+    CHECK(page() == "TuningRoot");
+    press({menu::Key::Accept});
+    CHECK(page() == "TuningApplyRoot");
+    const script::Value condition = vm.lookup("GTmodeProject::TuningApplyRoot::getPartsCondition");
+    std::set<std::string> sold;
+    for (const db::PartItem& k : db::part_items()) {
+        if (k.category == 0) continue;
+        const script::Value a[3] = {riding, script::Value::integer(k.type), script::Value::integer(k.category)};
+        const script::Value c = vm.call(condition, a);
+        if (c.items() && c.items()->size() == 4 && (*c.items())[0].truthy()) sold.insert(db::part_item_name(k.type, k.category));
+        if (std::string_view(k.item) == "muf_sports") CHECK(c.items() && (*c.items())[3].i == 4321);
+    }
+    for (const std::string& s : sold) std::printf("  %s\n", s.c_str());
+    // (the parts it comes with are its own, listed as owned)
+    CHECK(sold == std::set<std::string>({"muf_sports", "muf_racing", "sus_racing", "wtr_1", "wtr_2", "wtr_3", "tir_s2", "tir_s3"}));
+    // The first exhaust, bought: the sports one at the file's price.
+    const s64 money = game.money;
+    press({menu::Key::Accept});
+    CHECK(page() == "TuningDialog");
+    press({menu::Key::Right, menu::Key::Accept, menu::Key::Accept});
+    for (int i = 0; i < 240; ++i) rt->update();
+    rt->settle();
+    press({menu::Key::Accept});
+    CHECK(game.money == money - 4321 && ask("getEquipedParts", 20) == 1 && ask("isHavingParts", 20, 1) == 1);
+    bool clean = true;
+    for (const std::string& line : rt->log())
+        if (line.find("script error") != std::string::npos) clean = false, std::printf("  %s\n", line.c_str());
+    CHECK(clean);
+
+    // The Car database's Tune shop parts and the save editor's.
+    menu::CarDatabase cdb(menus_reader(*disc, list), menus_config(*disc));
+    size_t stages = 0;
+    bool priced = false;
+    for (const menu::CarDatabase::PartKind& k : cdb.upgrades("gt4r_test_alfa_26"))
+        for (const menu::CarDatabase::Part& p : k.parts) {
+            std::printf("  Car database: %s, %s, %s %lld%s\n", k.group.c_str(), k.name.c_str(), p.name.c_str(), static_cast<long long>(p.price), p.stock ? " (as sold)" : "");
+            stages += !p.stock, priced |= p.price == 4321;
+        }
+    CHECK(priced && stages >= 4 && stages <= 8);
+    menu::SaveEditor editor(menus_reader(*disc, list), menus_config(*disc));
+    editor.start(game);
+    std::set<int> kinds;
+    for (const menu::SaveEditor::PartKind& k : editor.parts(0)) {
+        kinds.insert(k.type);
+        std::printf("  save editor: %d %s: %zu, fitted %d\n", k.type, k.name.c_str(), k.options.size(), k.fitted);
+        if (k.type == 20) CHECK(k.options.size() >= 2 && std::none_of(k.options.begin(), k.options.end(), [](const auto& o) { return o.category == 2; }));
+    }
+    CHECK(kinds.count(20) && kinds.count(8) && !kinds.count(14) && !kinds.count(27));
 }
 
 // A mod installed while the game runs (an online download): its car added to the database read already, the cars in before kept.
