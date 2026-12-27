@@ -59,3 +59,27 @@ TEST(thermal_control_follows_the_actual_mode_and_vsync) {
     CHECK(thermal_pacing(g, 120, 90, true).limit == 45);
     CHECK(thermal_pacing(g, 120, 0, true).limit == 45);
 }
+
+TEST(thermal_control_leaves_slow_races_to_dynamic_resolution) {
+    // Ten seconds of a race at 50 fps on a 120 Hz phone with a 90 Hz mode.
+    const auto race = [](ThermalGovernor& g) {
+        for (double t = 0; t < 10; t += 0.02) g.frame(t, 20, true, 120);
+    };
+    ThermalGovernor engine;
+    engine.reset(thermal_ladder({120, 90, 60}, 120));
+    race(engine);
+    CHECK(engine.current().fps == 45); // (the engine's own: what this avoids, and it holds in the menus as well)
+    CHECK(thermal_pacing(engine, 120, 120, true).limit == 40);
+
+    ThermalGovernor g;
+    g.reset(thermal_ladder({120, 90, 60}, 120), gt4r::thermal_tuning());
+    race(g);
+    CHECK(g.step() == 0 && thermal_pacing(g, 120, 120, true).limit == 0);
+    // Heat still lowers the rate, and cooling gives it back.
+    g.thermal(20, 0.98f, 3);
+    CHECK(g.current().fps == 60);
+    g.thermal(24, 0.98f, 3);
+    CHECK(g.current().fps == 45);
+    for (double t = 26; t < 120; t += 2) g.thermal(t, 0.4f, 0);
+    CHECK(g.step() == 0);
+}

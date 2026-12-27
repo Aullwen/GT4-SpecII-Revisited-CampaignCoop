@@ -14,6 +14,15 @@ inline bool thermal_control_allowed(const settings::RunMode& run, bool benchmark
     return !run.windowless && !run.scripted && !benchmark && !device_test;
 }
 
+// Only the temperature moves the frame rate. The engine's governor also gives up a rate that a race misses for 3 s, about 6 s
+// after its load: sooner than dynamic resolution, which leaves the first 5 s alone and then lowers the 3D picture to keep 60.
+// A race that only needed a smaller picture went to 45 or 40 fps and stayed there in the menus too, until the phone was cool.
+inline gt3r::render::ThermalTuning thermal_tuning() {
+    gt3r::render::ThermalTuning t;
+    t.keep_share = 0; // (no rate counts as missed)
+    return t;
+}
+
 struct ThermalPacing {
     float preferred_hz; // 0 leaves the refresh rate to Android
     float limit;        // 0 lets vsync alone pace the game

@@ -51,7 +51,7 @@ void App::thermal_start() {
     // The active rate can be missing from the reported modes. Until SDL knows it, use the engine's 60 fps fallback.
     if (thermal_top_hz_ > 1) rates.push_back(thermal_top_hz_);
     const double top = settings::limited_rate(thermal_top_hz_, video_.limit_60fps);
-    thermal_.reset(gt3r::render::thermal_ladder(std::move(rates), float(top > 0 ? top : thermal_top_hz_)));
+    thermal_.reset(gt3r::render::thermal_ladder(std::move(rates), float(top > 0 ? top : thermal_top_hz_)), thermal_tuning());
     std::string steps;
     for (const gt3r::render::ThermalStep& s : thermal_.ladder()) steps += (steps.empty() ? "" : " | ") + gt3r::render::describe(s);
     const gt3r::render::ThermalTuning& t = thermal_.tuning();
