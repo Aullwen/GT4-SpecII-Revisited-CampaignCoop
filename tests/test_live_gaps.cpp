@@ -1,7 +1,10 @@
 #include "gt4r/race/live_gaps.h"
 #include "test_framework.h"
 
+#include <cstdlib>
+
 using gt4r::race::LiveGaps;
+#define CHECK_EQ(a, b) CHECK((a) == (b))
 
 // A leader at 50 m/s from 30 m, seen 60 times a second: a car's gap is the time since the leader was at its place.
 TEST(live_gaps_follow_the_leader) {

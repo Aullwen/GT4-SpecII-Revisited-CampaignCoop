@@ -378,7 +378,7 @@ struct RaceHud::Impl {
     void draw_small_parts(const HudState& s, bool driver);
     void draw_steering(const HudState& s);
     void draw_shift_lamp(const HudState& s, bool driver);
-    void draw_odometer(const HudState& s);
+    void draw_odometer(const HudState& s, float x = 320 - 103, float y = 452 - 45);
     void draw_bspec(const HudState& s, const std::string& help);
     void draw_fuel(const HudState& s, const DisplayPlace& place);
     void draw_level(const DisplayPlace& place, float level, u32 tint, float opacity);
@@ -438,18 +438,20 @@ struct RaceHud::Impl {
         if (s.stepless) return "C";
         return std::to_string(std::clamp(s.gear, 1, 9));
     }
-    void gt7_cluster(const HudState& s, float cx, float top, float w, float h) {
+    void gt7_cluster(const HudState& s, float cx, float top, float w, float h, int digits) { // (`digits`: the figures' size, %)
         const float o = s.opacity, x0 = cx - w / 2, x1 = cx + w / 2;
         gt7_poly({{x0 + 14, top}, {x1 - 14, top}, {x1, top + 20}, {x1 - 8, top + h}, {x0 + 8, top + h}, {x0, top + 20}},
                  8, 10, 14, o * 0.72f);
         gt7_rev_segments(x0 + 14, top - 7, w - 28, s);
-        const FontSpec big = font("FC_48", 95);
-        draw_text(big, cx - 8, top + h - 16, kEndsAtPen, kGt7White, o, speed_text(s));
-        draw_text(big, cx + 14, top + h - 16, 0, kGt7White, o, gt7_gear(s));
+        const FontSpec big = font("FC_48", digits);
+        std::string speed = speed_text(s);
+        speed.erase(0, speed.find_first_not_of(' '));
+        gt7_fit(big, cx - 6, top + h - 17, kEndsAtPen, kGt7White, o, speed, w / 2 - 14);
+        draw_text(big, cx + 14, top + h - 17, 0, kGt7White, o, gt7_gear(s));
         fill({cx + 2, top + 12, 1.5f, h - 22}, 255, 255, 255, o * 0.5f);
-        draw_text(font("hm_16", 80, 1), cx - 14, top + h - 4, kEndsAtPen, kTextGray, o, mph ? "mph" : "km/h");
+        draw_text(font("hm_16", 80, 1), cx - 8, top + h - 4, kEndsAtPen, kTextGray, o, mph ? "mph" : "km/h");
         if (s.suggested_gear > 0 && s.suggested_gear != s.gear)
-            draw_text(font("FC_26", 90), cx + 52, top + h - 16, 0, kGt7Red, o * (s.suggested_blink ? 0.45f : 1.0f),
+            draw_text(font("FC_26", 90), cx + 48, top + h - 17, 0, kGt7Red, o * (s.suggested_blink ? 0.45f : 1.0f),
                       std::to_string(std::clamp(s.suggested_gear, 1, 9)));
         if (s.shift_lamp) fill({cx - 3, top + 4, 6, 6}, 232, 0, 18, o);
         if (s.clutch_shown) draw_clutch({cx - 40, top + h + 3, 80, 3}, s);
@@ -492,7 +494,7 @@ struct RaceHud::Impl {
         draw_map(s, &map_box);
         if (s.show_position && !s.license) {
             fill({L + 14, 14, 42, 42}, 10, 12, 16, o * 0.88f);
-            draw_text(font("FC_48", 85), L + 35, 47, kCentered, kGt7White, o, std::to_string(std::clamp(s.place, 1, 99)));
+            gt7_fit(font("FC_48", 58), L + 35, 47, kCentered, kGt7White, o, std::to_string(std::clamp(s.place, 1, 99)), 36);
             draw_text(font("hm_16", 85, 1), L + 64, 27, 0, kGt7White, o, "POSITION");
             if (s.field_size > 1)
                 draw_text(font("hn_20R"), L + 64, 50, 0, kGt7White, o, "/ " + std::to_string(s.field_size));
@@ -505,8 +507,9 @@ struct RaceHud::Impl {
             draw_text(font("hn_20R", 115), L + 150, 50, 0, kGt7White, o, buf);
         }
         if (s.show_time) {
-            fill({262, 16, 116, 25}, 16, 20, 28, o * 0.78f);
-            draw_text(font("hn_20R", 110), 320, 35, kCentered, kGt7White, o,
+            const float ty = s.driver_view ? 84.0f : 16.0f; // (under the car's mirror)
+            fill({262, ty, 116, 25}, 16, 20, 28, o * 0.78f);
+            draw_text(font("hn_20R", 110), 320, ty + 19, kCentered, kGt7White, o,
                       race::format_lap_time(s.lap_ms >= 0 ? s.lap_ms : s.total_ms));
             // Best and last lap, small dark rows under the map (GT7's sector box place).
             auto row = [&](float y, const char* label, s64 ms) {
@@ -602,7 +605,7 @@ struct RaceHud::Impl {
         fill({cx - 3, cy - 3, 6, 6}, 255, 255, 255, o);
     }
     void draw_gt7_chase(const HudState& s) {
-        gt7_cluster(s, 320, 398, 190, 58);
+        gt7_cluster(s, 320, 398, 190, 58, 64);
         draw_tires(s, {0, 26, 456, 40, 68, 4, 1}); // (tied to the left: clear of the touch controls)
         gt7_fuel(s);
         gt7_pedals(s, 430, 398, 58);
@@ -615,7 +618,7 @@ struct RaceHud::Impl {
     void draw_gt7_driver(const HudState& s) {
         const float o = s.opacity;
         gt7_poly({{96, 352}, {544, 352}, {556, 458}, {84, 458}}, 8, 10, 14, o * 0.55f);
-        gt7_cluster(s, 320, 344, 190, 50);
+        gt7_cluster(s, 320, 344, 146, 50, 50);
         const float unit = mph ? 2.2369363f : 3.6f;
         const int steps = std::clamp(int(s.top_speed * 1.1f / 22.2222f) + 1, 2, 4);
         if (const race::DialFace* f = race::pick_face(speed_faces, float(steps) * (mph ? 50.0f : 80.0f)))
@@ -627,13 +630,13 @@ struct RaceHud::Impl {
         needle_set = true;
         draw_tires(s, {0, 26, 456, 40, 68, 4, 1}); // (tied to the left: clear of the touch controls)
         gt7_fuel(s);
-        gt7_pedals(s, 356, 402, 54);
+        gt7_pedals(s, 313, 402, 50);
         if (s.turbo) {
             const DialShape boost{.ox = 0, .oy = 0, .radius = 27, .tail = -0.5f, .tip = 0.85f, .base_width = 0.044f, .tip_width = 0.02752f};
             draw_dial({552, 398, 54, 54}, "boost", boost, s.boost, 0, 2.4f, 0, 216, 1e30f, needle_from[2], o);
         }
-        gt7_signs(s, 470, 466);
-        draw_odometer(s);
+        gt7_signs(s, 400, 472);
+        draw_odometer(s, 206, 452); // (in the speedometer's open part)
     }
 };
 
@@ -1543,12 +1546,11 @@ void RaceHud::Impl::draw_shift_lamp(const HudState& s, bool driver) {
 }
 
 // The driver's views' odometer, six digits: the car's (race::odometer_figure); without one, the miles or kilometers of this race.
-void RaceHud::Impl::draw_odometer(const HudState& s) {
-    const int C = 320, B = 452;
+void RaceHud::Impl::draw_odometer(const HudState& s, float x, float y) {
     char buf[16];
     const int whole = s.odometer_m ? race::odometer_figure(*s.odometer_m, mph) : int(s.trip_m / (mph ? 1609.344f : 1000.0f));
     std::snprintf(buf, sizeof buf, "%06d", std::clamp(whole, 0, 999999));
-    draw_text(font("GT4meter", 60, 1), float(C - 103), float(B - 45), kCentered, kMeterBlue, s.opacity, buf);
+    draw_text(font("GT4meter", 60, 1), x, y, kCentered, kMeterBlue, s.opacity, buf);
 }
 
 // A round meter: the red zone behind the face (from `red_from` in the value's units; past the
