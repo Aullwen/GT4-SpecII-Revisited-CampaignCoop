@@ -14,6 +14,7 @@
 #include "gt4r/app/settings_vr.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
+#include "gt4r/app/rspec_face.h"
 #include "gt4r/app/scoreboard.h"
 #include "gt4r/net/time_upload.h"
 #include "gt4r/app/text_field.h"
@@ -103,6 +104,8 @@ public:
     SettingsScreen(App& app, int page, std::string install) : scripted_(app.scripted()), page_(std::clamp(page, 0, int(kPages) - 1)), install_(std::move(install)) {}
 
     bool menu_input_any_device() const override { return true; }
+    bool follows_aspect() const override { return native(); }
+    bool holds_dynamic_resolution() const override { return native(); }
     // (nothing is taken in while a job reads the disc or the mods)
     bool takes_dropped_file(const std::string& path) const override { return dump_.running() || job_ || is_zip(path); }
     static bool is_zip(const std::string& path) { return path.size() > 4 && gt3r::to_lower(path.substr(path.size() - 4)) == ".zip"; }
@@ -125,15 +128,19 @@ public:
         poll_music_pick(app);
         poll_save_pick(app);
         poll_camera_file(app);
-        if (name_field_.active()) return name_camera(app);
+        NativePage::ready(app);
+        if (name_field_.active()) return name_camera(app), still(app, dt);
         if (look_again_ && !job_ && !dump_.running()) {
             look_again_ = false;
             discs_known_ = false;
             if (page_ == kMods) app.rescan_mods();
             if (page_ == kAudio) app.follow_music_folder(true); // (songs copied in meanwhile)
         }
-        if (question_.open()) return question_.update(app, dt);
-        if (job_ && job_->stage() != InstallJob::Stage::Planned) return; // (unpacking: it waits)
+        if (question_.open()) {
+            question_.update(app, dt);
+            return still(app, dt);
+        }
+        if (job_ && job_->stage() != InstallJob::Stage::Planned) return still(app, dt); // (unpacking: it waits)
         const MenuInput& m = app.menu();
         // (a benchmark run from here that ends with a result: its results page)
         const bool bench_running = app.device_test_status().running;
@@ -141,9 +148,18 @@ public:
         bench_running_ = bench_running;
         if (dump_.running()) {
             if (m.pressed(PadButton::Triangle)) dump_.cancel();
-            return;
+            return still(app, dt);
         }
         build(app);
+        if (native()) {
+            const NativePage::Did did = native_.update(app, dt, look(app), rows_);
+            if (native()) {
+                on_tabs_ = false;
+                if (did.tab >= 0 && did.tab < kPages && !sub_page()) turn_to(app, did.tab);
+                if (did.back) back(app);
+                return build(app);
+            }
+        }
         if (!sub_page()) // (a sub-page: its own page, no tabs)
             for (const Pointer& a : app.pointer()) {
                 if (a.kind != Pointer::Kind::Click) continue;
@@ -170,6 +186,11 @@ public:
         if (name_field_.keyboard_open()) {
             page_header(app, ui, "SETTINGS", "The camera's name");
             return name_field_.draw(ui);
+        }
+        if (native()) {
+            native_.render(app, ui);
+            if (question_.open()) question_.render(ui);
+            return;
         }
         const bool sub = sub_page();
         if (sub) { // a sub-page: its name in the title, back to its tab, and no tabs
@@ -199,6 +220,30 @@ public:
 
 private:
     static constexpr const char* kNames[kPages] = {"Display", "Audio", "Controls", "Views & replays", "Disc & saves", "Mods", "Leaderboard"};
+
+    // ---- On the game's own page (app/rspec_face.h) ----
+
+    // (the on-screen keyboard of a name is the app's, on its own page)
+    bool native() const { return NativePage::on() && !name_field_.keyboard_open(); }
+    // The page goes on while something else takes the keys.
+    void still(App& app, double dt) {
+        if (!native()) return;
+        build(app);
+        native_.update(app, dt, look(app), rows_, false);
+    }
+    NativePage::Look look(App&) const {
+        NativePage::Look l;
+        const bool sub = sub_page();
+        l.place = sub ? "settings/" + std::to_string(page_) : std::string("settings");
+        l.title = "Settings", l.tab = page_, l.side = "GT4 R-Spec " GT4R_VERSION;
+        l.window = sub ? page_title_ : std::string(kNames[page_]);
+        if (!sub) l.tabs.assign(std::begin(kNames), std::end(kNames));
+        l.message = message_, l.bad = message_bad_;
+        if (name_field_.active()) l.typing = "Type its name, then Enter", l.typed = name_field_.text + "_";
+        if (job_ && job_->stage() != InstallJob::Stage::Planned) l.work = job_->stage() == InstallJob::Stage::Reading ? "Reading the archive" : "Installing", l.work_part = job_->progress();
+        if (dump_.running()) l.work = "Saving the textures (" + std::to_string(dump_.saved()) + ")", l.work_part = dump_.progress(), l.work_hint = "Triangle stops it";
+        return l;
+    }
 
     // A sub-page (a camera's, the song list, the benchmark's results, a mod's, a track's leaderboard): its own page under its
     // tab, back one step to it.
@@ -258,6 +303,7 @@ private:
         rows_.rows.clear();
         page_title_.clear();
         pages(app);
+        if (native() && page_ == kMods && mod_.empty() && app.vfs() && app.vfs()->mods().empty()) rows_.info("No mods are installed.", "");
         if (select_label_.empty()) return;
         for (size_t i = 0; i < rows_.rows.size(); ++i) // (back from a sub-page: the row that opened it)
             if (rows_.rows[i].label == select_label_) rows_.selected = int(i), rows_.scroll.keep(int(i), int(rows_.rows.size()), 16);
@@ -1527,6 +1573,7 @@ private:
     std::string page_title_, select_label_; // a sub-page's name in the title; the row to select when the page is built next
     bool song_list_ = false, music_picking_ = false, music_refused_ = false; // (Your music)
     PageRows rows_;
+    NativePage native_;
     net::BoardQuery board_;
     int board_tune_ = 0;               // net::BoardQuery::Tune
     int board_first_ = 0;              // where the list of tracks was scrolled to, and
