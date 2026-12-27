@@ -12,6 +12,7 @@ different is how *this* game reads it.
 | Kind of mod | Folder in the mod | Section |
 |---|---|---|
 | Replaced or added disc files | `files/` | [Replacing disc files](#replacing-disc-files) |
+| Car sounds, turbo and other race effects | `files/sound/` | [Sound packs](#sound-packs) |
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
@@ -103,6 +104,65 @@ gt4tool tex game.iso piece/tuner_logo/ac.img work/png/
 
 `ls` lists a folder of the disc, `extract` copies files out, and `tex` turns a picture file into PNGs to look at. For
 pictures, a texture pack (below) is far easier: plain PNGs at any size, no PS2 formats.
+
+---
+
+## Sound packs
+
+A car's engine and exhaust are two banks of short loops, each recorded at steady revs. The game speeds the loops up and
+down with the revs and crossfades between neighbours ([formats/sound.md](formats/sound.md) "A car's sounds").
+`tools/soundpack.py` makes the banks from WAV files. It needs Python 3.9 or newer and ffmpeg.
+
+| Sound | File in `files/` | Changes |
+|---|---|---|
+| Engine | `sound/engine/<number>` | the cars with that number |
+| Exhaust | `sound/normal0..3/<number>` and `sound/turbo0..3/<number>` | the cars with that number |
+| Turbo spool, gearbox whine, backfires | `sound/gt4race2.ins`, programs 11, 12, 0 and 5 | every car |
+| Blow-off, nitrous | `sound/gt4race.ins`, programs 1 and 33 | every car |
+
+Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
+them in `sound/`.
+
+**A car's own sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
+
+```text
+my_sound/
+  engine/    engine_00900.wav   engine_02000.wav   ...
+  exhaust/   exhaust_00900.wav  exhaust_02000.wav  ...
+```
+```bash
+python3 tools/soundpack.py build my_sound mods/my_mod --id 61234 --fade 40
+```
+
+`--fade` blends each loop's end into its start (milliseconds); leave it out for loops that repeat cleanly. Then name the
+number in the car's file:
+
+```ini
+[powertrain]
+sound_id = 61234
+```
+
+- A number the disc lacks touches no other car (the highest on the Spec II 1.10 disc is 60185). With a number of the disc, every
+  car that has it changes.
+- The exhaust's folder follows the turbo kit and the muffler fitted, so `build` fills all eight.
+- `gt4tool sound <disc> car <label>` names a disc car's banks. `soundpack.py info`, `unpack` and `preview` show a bank, write its
+  loops as WAV files and render it swept through its revs.
+- `soundpack.py fsb` writes the sounds of an Xbox 360 Forza `.fsb` file (Motorsport 2 to 4, Horizon 1 and 2) as WAV files.
+
+**The shared effects.** `effect` replaces one program of a bank taken from the disc. A loop stays a loop, and a sound
+played once stays one:
+
+```bash
+gt4tool extract game.iso sound/gt4race2.ins work
+```
+```bash
+python3 tools/soundpack.py effect work/sound/gt4race2.ins 11 spool.wav mods/my_mod/files/sound/gt4race2.ins
+```
+
+To change two sounds of one bank, give the first result as the second one's input. On Spec II your own car's spool and
+blow-off are heard from the in-car views only: the disc's mix has them at 0 in the chase view.
+
+Only publish recordings you have the right to share.
 
 ---
 
@@ -206,7 +266,7 @@ scale the springs and brakes for the new weight.
 | `curve` | your own curve: `rpm:Nm` pairs, up to 24 (`1000:200 4000:260 7000:240`) |
 | `max_rpm`, `idle_rpm` | the rev limit and idle |
 | `output_pct` | the engine's output factor |
-| `sound_id` | another engine sound of the disc |
+| `sound_id` | another engine sound: a number of the disc, or a new one a mod brings ([Sound packs](#sound-packs)) |
 | `layout`, `aspiration`, `displacement` | the spec texts the menus show |
 
 `type = electric` is refused (see [What is not supported yet](#what-is-not-supported-yet)). The electric-only keys
@@ -704,7 +764,8 @@ beside the save, in `<save>.modevents`.
 - **Exported disc cars are never sent** (see [Exporting a disc car](#exporting-a-disc-car)).
 - **The host's car rules apply to mod cars too**: the power limit, garage cars, allowed tires and the Nitrous rule.
 - **Mod courses are not offered online.** The lobby's course list is the disc's.
-- `files/` mods and texture packs are each player's own: they are not sent or checked.
+- `files/` mods and texture packs are each player's own: they are not sent or checked. So a mod car's own engine sound
+  does not travel with it: a player without the mod hears no engine from that car.
 
 ---
 
@@ -728,6 +789,8 @@ All are `gt4tool <command> <disc> ...`. Run `gt4tool` alone for the full list.
 | `course-import <course.glb> <out>` | a `.glb` back into a course file (no disc needed) |
 | `course-recipe <disc> <mod>/courses/<label>.ini <out>` | the course file and drivers' file a recipe makes |
 | `sweep <disc> courses [filter]` | race computer cars round courses to check them |
+
+`tools/soundpack.py` (Python 3.9 and ffmpeg, no disc) makes and unpacks car sounds: [Sound packs](#sound-packs).
 
 The in-game **Model viewer** and the Mods page's lists are the quickest way to look at a car or a course's status.
 
