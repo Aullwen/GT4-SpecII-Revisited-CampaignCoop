@@ -1824,21 +1824,21 @@ Project {
 						}
 						Composite {
 							name string {"Box"}
-							geometry rectangle {100 60 440 80}
-							children [6] {
+							geometry rectangle {100 170 440 98}
+							children [7] {
 								ColorFace {
 									name string {"shadow"}
 									color [1] {
 										RGBA {0 0 0 120}
 									}
-									geometry rectangle {4 4 440 80}
+									geometry rectangle {4 4 440 98}
 								}
 								ColorFace {
 									name string {"bg"}
 									color [1] {
 										RGBA {171 171 178 255}
 									}
-									geometry rectangle {0 0 440 80}
+									geometry rectangle {0 0 440 98}
 								}
 								ColorFace {
 									name string {"bar"}
@@ -1869,6 +1869,16 @@ Project {
 									align digit {3}
 									text_color RGBA {0 0 0 255}
 									geometry rectangle {22 34 396 30}
+								}
+								TextFace {
+									name string {"hint"}
+									font string {"hm_16"}
+									align digit {4}
+									text_color RGBA {92 92 98 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
+									text string {"Enter: done   Esc: leave it as it is"}
+									geometry rectangle {10 72 420 20}
 								}
 							}
 						}

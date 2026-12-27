@@ -279,8 +279,9 @@ over = [
     box("Drop", (0, 0, 640, 480), [box("Box", (330, 100, 268, 240), [
         color("shadow", (2, 2, 268, 240), (0, 0, 0, 120)), color("bg", (0, 0, 268, 240), (196, 196, 196, 248)), scroll("Scroll", (0, 0, 268, 240))])],
         focus=True, script=True, hidden=True),
-    box("Typing", (0, 0, 640, 480), [shade(), box("Box", (100, 60, 440, 80), panel(440, 80) + [
-        text("title", (0, 1, 440, 20), "", "hm_16", 4, PALE, 0.875), color("field", (14, 32, 412, 34), (240, 239, 236)), text("text", (22, 34, 396, 30))])], hidden=True),
+    box("Typing", (0, 0, 640, 480), [shade(), box("Box", (100, 170, 440, 98), panel(440, 98) + [
+        text("title", (0, 1, 440, 20), "", "hm_16", 4, PALE, 0.875), color("field", (14, 32, 412, 34), (240, 239, 236)), text("text", (22, 34, 396, 30)),
+        text("hint", (10, 72, 420, 20), "Enter: done   Esc: leave it as it is", "hm_16", 4, DIM, 0.85)])], hidden=True),
     box("Work", (0, 0, 640, 480), [shade(), box("Box", (160, 180, 320, 96), panel(320, 96) + [
         text("title", (0, 1, 320, 20), "Please wait", "hm_16", 4, PALE, 0.875), text("text", (10, 28, 300, 24), "", "hc_20", 4, scale=0.9),
         color("base", (20, 58, 280, 8), (60, 60, 64)), color("part", (20, 58, 0, 8), GOLD), text("hint", (10, 72, 300, 20), "", "hm_16", 4, DIM, 0.85)])], hidden=True),

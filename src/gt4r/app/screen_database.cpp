@@ -16,6 +16,7 @@
 #include "gt4r/app/rspec_face.h"
 #include "gt4r/menu/car_database.h"
 #include "gt4r/menu/project.h"
+#include "gt4r/script/vm.h"
 
 #include "base/log.h"
 #include "game/data/wheel_export.h"
@@ -164,7 +165,7 @@ private:
         std::optional<CarDatabase::Curve> curve;
         bool curve_read = false;
         std::vector<CarDatabase::PartKind> parts;
-        bool parts_read = false;
+        bool parts_read = false, parts_failed = false;
         std::vector<CarDatabase::Event> events;
         bool events_read = false;
     };
@@ -545,11 +546,25 @@ private:
         return y - top + 4;
     }
 
+    // The tune shop's scripts tell the parts: on a disc whose scripts fail there, the page says so.
+    void read_parts(Details& d, const std::string& label) {
+        if (std::exchange(d.parts_read, true)) return;
+        try {
+            d.parts = cdb_->upgrades(label);
+        } catch (const script::ScriptError& e) {
+            LOG_WARN("Car database: the parts of %s cannot be read: %s", label.c_str(), e.what());
+            d.parts_failed = true;
+        }
+    }
+    static const char* no_parts(const Details& d) {
+        return d.parts_failed ? "The tune shop's parts cannot be read from this disc." : "No tune shop sells parts for this car.";
+    }
+
     float render_parts(Ui& ui, const CarDatabase::Car& c, Details& d, float x, float top, float right) {
-        if (!d.parts_read) d.parts = cdb_->upgrades(c.label), d.parts_read = true;
+        read_parts(d, c.label);
         float y = top;
         if (d.parts.empty()) {
-            ui.text(x, y + 4, "No tune shop sells parts for this car.", colors::kDim);
+            ui.text(x, y + 4, no_parts(d), colors::kDim);
             return 20;
         }
         std::string group;
@@ -697,8 +712,8 @@ private:
                 if (place == "graph") graph(a, ui, cv, r);
             };
         } else if (tab_ == kParts) {
-            if (!d.parts_read) d.parts = cdb_->upgrades(c.label), d.parts_read = true;
-            if (d.parts.empty()) l.empty = "No tune shop sells parts for this car.";
+            read_parts(d, c.label);
+            if (d.parts.empty()) l.empty = no_parts(d);
             std::string group;
             for (const CarDatabase::PartKind& k : d.parts) {
                 if (k.group != group) rows.heading(group = k.group);
