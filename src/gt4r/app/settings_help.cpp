@@ -17,7 +17,7 @@ constexpr Help kHelp[] = {
     {"Game menus", "Let the game's menus use the whole width of a wide screen, or keep them at 4:3."},
     {"Stretch images to 16:9", "For mods whose pictures are drawn narrow for a television that stretches them."},
     {"VSync", "Lowest input delay shows each picture at once; No tearing waits for the display."},
-    {"Frame rate", "How many pictures a second are drawn: as many as the display shows, or fewer."},
+    {"Frame rate target", "The most pictures a second to draw. Unlimited follows the display."},
     {"Thermal control", "Lowers the frame rate as the device warms up, and raises it again as it cools."},
     {"Frame rate counter", "Shows the frames a second in a corner of the screen."},
     {"Gamma", "How bright the middle tones of the picture are."},

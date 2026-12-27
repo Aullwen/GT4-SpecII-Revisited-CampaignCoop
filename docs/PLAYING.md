@@ -172,7 +172,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   middle, black beside it); *Stretch images to 16:9*
   (Automatic, the default: on while an enabled mod has pictures drawn narrow for a TV that stretches the console's picture;
   or On, or Off. Each of the mod's pictures drawn narrow is drawn 4/3 wider about its middle, in its shape; the pages, the
-  race display's layout and course map, the race's menus (pause, pit, results, Race Monitor), the 3D views and every other picture stay as they are); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
+  race display's layout and course map, the race's menus (pause, pit, results, Race Monitor), the 3D views and every other picture stay as they are); vsync; *Frame rate target* (30 fps, 60 fps, 90 fps, 120 fps or Unlimited); a frame
   rate counter; gamma over the whole picture; anti-aliasing; anisotropic filtering; the 3D views' resolution, and
   whether it is lowered while the GPU is too slow; *Tire smoke quality*, the tire smoke on the few courses whose data divides its picture (Tsukuba
   Circuit in the wet among them): Full, or Reduced (a quarter of the view's width and height, less work for
@@ -192,6 +192,18 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   default (Full on computers, Reduced on phones and tablets), from the next race; the draw distance in races (Original: the game's own; Unlimited: the rest of the course too, in races and replays, for
   more work each frame); showroom wheels in races (cars up close get the detailed rims and tires of the car menus; off: the race
   wheels, flat rims with painted spokes; on except on phones and tablets); the 3D renderer.
+
+  The 90 and 120 fps targets appear when the display offers the corresponding refresh rate at its current
+  resolution. A target saved on another display stays visible until you change it. On Android, choosing
+  either high target asks the system to switch to that refresh rate.
+
+  On Android phones and tablets, *Thermal control* defaults to *Automatic*. With *Unlimited* the game
+  asks Android for the fastest display mode. Automatic limits drawing to that mode's refresh rate, even
+  with *Lowest input delay*. As the phone warms up, Automatic can lower high targets in steps down to
+  60 fps. It lifts the limit as the device recovers and leaves the 30 and 60 fps targets alone.
+  For uncapped drawing, choose *Off*, *Unlimited* and *Lowest input delay*. Android and the device's
+  performance can still limit the actual frame rate.
+
 - *Audio*: the output device; the music's and the effects' volume, on top of the game's own options (both at 100% to start, so the
   game's own option levels are what plays); whether sounds behind you
   are sent as the console sends them (one side turned over, for a surround decoder) or plain. *Your music* (below).
@@ -223,7 +235,7 @@ aspect = fill            ; fill | 16:9 | 4:3
 wide_menus = on          ; on: the game's menus fill a wide screen | off: 4:3 in the middle
 stretch_images_to_16_9 = auto ; auto (on with a mod drawn for a 16:9 TV) | on | off
 vsync = on               ; on | off
-frame_rate_target = unlimited ; 30, 60 or unlimited. At 30 fps input still targets 60 Hz.
+frame_rate_target = unlimited ; 30, 60, 90, 120 or unlimited. At 30 fps input still targets 60 Hz.
 thermal = auto           ; auto | off (Android phones and tablets)
 show_fps = off           ; on | off
 fps_resolution = off     ; on: the frame rate counter shows the 3D resolution too (Developer tools)
