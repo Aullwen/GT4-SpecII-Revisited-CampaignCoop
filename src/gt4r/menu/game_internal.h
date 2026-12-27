@@ -145,6 +145,7 @@ struct CarHandle {
     // The parts that fit the car (its CARS file): {part code, category}.
     std::vector<std::pair<u64, int>> parts;
     std::string parts_for;
+    bool stiffness = true; // the shop does the body's stiffness work (a mod car may leave it out: mod_car_parts.h)
     // The script object's own numbers (0x174 .. 0x188).
     s32 weight = 0, power100 = 0, torque100 = 0, ride_history = 0;
     u32 day = 0;

@@ -291,6 +291,16 @@ std::vector<std::string> SpecDb::dealer_photos(std::string_view maker_key) {
     return out;
 }
 
+// The cars that do not load, and what is wrong in a loaded one's [parts] and [sounds].
+static void log_mod_cars(const ModCars& m) {
+    for (const ModCarStatus& s : m.statuses()) {
+        if (!s.loaded()) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
+        else
+            for (const std::string& w : s.warnings)
+                if (w.rfind("[parts", 0) == 0 || w.rfind("[sounds", 0) == 0) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), w.c_str());
+    }
+}
+
 // The mods' cars are worked out from the tables as the disc has them; then what they add goes into every table, label list
 // and pool read so far, and into the others as they are read.
 void SpecDb::prepare_mods() {
@@ -301,8 +311,7 @@ void SpecDb::prepare_mods() {
     if (!prologue_)
         if (const std::optional<Bytes> list = read_("mods/.cars"); list && !list->empty()) try {
                 m = ModCars::build(*this, std::string_view(reinterpret_cast<const char*>(list->data()), list->size()), makers_);
-                for (const ModCarStatus& s : m.statuses())
-                    if (!s.loaded()) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
+                log_mod_cars(m);
             } catch (const std::exception& e) {
                 LOG_WARN("Mod cars: %s", e.what());
                 m = ModCars();
@@ -427,8 +436,7 @@ std::vector<std::string> SpecDb::add_mod_cars() {
         LOG_WARN("Mod cars: %s", e.what());
         more = ModCars();
     }
-    for (const ModCarStatus& s : more.statuses())
-        if (!s.loaded()) LOG_WARN("Mod car %s (%s): %s", s.label.c_str(), s.mod.c_str(), s.error.c_str());
+    log_mod_cars(more);
     for (auto& [name, t] : tables_)
         if (t) more.extend(name, *t);
     for (auto& [name, l] : labels_)
@@ -475,6 +483,11 @@ std::vector<std::string> SpecDb::remove_mod_cars() {
 }
 
 std::optional<Bytes> SpecDb::mod_car_file(u64 code) const { return mods_ ? mods_->car_file(code) : std::nullopt; }
+
+const ModCarExtraParts* SpecDb::extra_parts(u32 car_id) {
+    prepare_mods();
+    return mods_ ? mods_->extra_parts(car_id) : nullptr;
+}
 
 std::optional<Bytes> SpecDb::car_file(u64 code) {
     prepare_mods();
