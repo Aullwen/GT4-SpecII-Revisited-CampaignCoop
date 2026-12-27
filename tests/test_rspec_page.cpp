@@ -155,8 +155,8 @@ TEST(rspec_page_menu) {
 TEST(rspec_page_signs) {
     Pages p(tiles());
     CHECK(p.at({"Menu", "Back"}).visible() && p.at({"Menu", "Exit"}).visible());
-    for (int i = 0; i < 6; ++i) p.key(menu::Key::Right);
-    for (int i = 0; i < 6; ++i) p.key(menu::Key::Down);
+    for (const menu::Key k : {menu::Key::Down, menu::Key::Right, menu::Key::Down}) // (the last tiles, the signs, the lower one)
+        for (int i = 0; i < 4; ++i) p.key(k);
     CHECK_EQ(p.focus(), std::string("Back"));
     CHECK_EQ(p.tip(), std::string("Go back."));
     p.key(menu::Key::Accept);
