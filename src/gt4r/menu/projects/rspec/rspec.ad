@@ -43,7 +43,6 @@ module RspecProject
         }
         // (the tiles' other pictures: a tile without one keeps its place)
         context.loadGpb("/projects/gtmode", "HomeRoot");
-        context.loadGpb("/projects/online", "HomeRoot");
         context.createRenderContext(1);
         var render_context = context.getRenderContext(0);
         render_context.transition = main::menu::MColorTransition();
@@ -251,13 +250,14 @@ module RspecProject::RspecRoot
             setLabel(row["title"], lobby.getLabel("rows", i));
         else
         {
-            row["label"].w = (alone ? 550 : 286) + (alone ? 1.2 : 0.6) * side;
-            row["label"].y = tag == "" ? 0 : -4;
+            row["label"].w = (alone ? 550.0 : 286.0) + (alone ? 1.2 : 0.6) * side;
+            row["label"].y = tag == "" ? 0 : -6;
             row["label"].color = alone && bad ? said : dark;
             setLabel(row["label"], lobby.getLabel("rows", i));
         }
         row["tag"].visible = tag != "";
-        setLabel(row["tag"], tag);
+        row["tag"].text = tag;
+        row["tag"].abbreviate();
         row["button"].visible = choice && on;
         row["buttono"].visible = choice && on;
         row["buttoni"].visible = choice && !on;
@@ -339,7 +339,7 @@ module RspecProject::RspecRoot
         if (count == 0)
             return;
         // (each as wide as its name needs, the room left over shared)
-        var room = 596 + 1.2 * side;
+        var room = 596.0 + 1.2 * side; // (a whole number first makes it all whole)
         var need = 0.0;
         var widths = [];
         for (var i = 0; i < count; i++)
@@ -353,8 +353,8 @@ module RspecProject::RspecRoot
         }
         var share = need > room ? room / need : 1.0;
         var spare = need < room ? (room - need) / count : 0.0;
-        if (spare > 14.0)
-            spare = 14.0;
+        if (spare > 30.0)
+            spare = 30.0;
         var x = 0.0;
         for (var i = 0; i < TABS; i++)
         {
@@ -383,7 +383,7 @@ module RspecProject::RspecRoot
     {
         var lobby = main::lobby;
         var x = 8.0;
-        var room = 476 + 1.2 * side;
+        var room = 476.0 + 1.2 * side;
         for (var i = 0; i < HINTS; i++)
         {
             var part = Rows::Pane::Hints["Hint" + i.toString()];
@@ -578,7 +578,7 @@ module RspecProject::RspecRoot
         var now = lobby.getChoice("rows", index);
         var lines = count < 14 ? count : 14;
         var height = lines * 24;
-        var width = 268 + 0.6 * side;
+        var width = 268.0 + 0.6 * side;
         // (where the row stands: the list keeps its focus in the middle while it can)
         var over = lobby.count("rows") * ROW_HEIGHT - ROWS_SHOWN * ROW_HEIGHT;
         var from = over > 0 ? index * ROW_HEIGHT + ROW_HEIGHT / 2 - ROWS_SHOWN * ROW_HEIGHT / 2 : 0;

@@ -181,11 +181,11 @@ private:
             const char* icon; // a picture of the disc's
         };
         static constexpr Tile kTiles[] = {
-            {7, 0, "image/option/Misc.png"},           {32, 0, "image/online/home/icon_ta.png"},   {26, 0, "image/option/Race.png"},
+            {7, 0, "image/option/Misc.png"},           {32, 0, "image/option/Steering.png"},   {26, 0, "image/option/Race.png"},
             {30, 0, "image/gtmode/home/diary.png"},    {28, 0, "image/option/Language.png"},       {9, 1, "image/gtmode/home/save.png"},
             {22, 1, "image/gtmode/home/status.png"},   {27, 1, "image/gtmode/home/garage.png"},    {25, 1, "image/gtmode/home/trade.png"},
-            {20, 2, "image/online/home/icon_setting.png"}, {8, 2, "image/option/JP/Controller.png"}, {21, 2, "image/online/home/icon_tune.png"},
-            {23, 2, "image/online/home/icon_assessment.png"},
+            {20, 2, "image/gtmode/home/option.png"}, {8, 2, "image/option/JP/Controller.png"}, {21, 2, "image/gtmode/home/oil_icon.png"},
+            {23, 2, "image/option/Unit.png"},
         };
         const DiscInfo& d = app.disc()->info();
         menu::LobbyView v;

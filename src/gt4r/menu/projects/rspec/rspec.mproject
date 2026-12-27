@@ -1968,6 +1968,7 @@ Project {
 						}
 						ToolTipFace {
 							name string {"tip"}
+							lock digit {1}
 							text_color RGBA {165 165 167 255}
 							scale_x digit {1.15}
 							scale_y digit {1.15}
@@ -2042,6 +2043,7 @@ Project {
 										RGBA {47 36 20 180}
 									}
 									visible digit {0}
+									wide_w digit {1.2}
 									geometry rectangle {0 5 584 23}
 								}
 								ColorFace {
@@ -2086,10 +2088,10 @@ Project {
 									font string {"hn_14"}
 									align digit {3}
 									text_color RGBA {108 44 12 255}
-									scale_x digit {0.85}
-									scale_y digit {0.85}
+									scale_x digit {0.78}
+									scale_y digit {0.78}
 									visible digit {0}
-									geometry rectangle {10 17 284 12}
+									geometry rectangle {10 13 284 15}
 								}
 								TextFace {
 									name string {"info"}
@@ -2098,7 +2100,7 @@ Project {
 									text_color RGBA {0 0 0 255}
 									wide_x digit {0.6}
 									wide_w digit {0.6}
-									geometry rectangle {304 0 268 30}
+									geometry rectangle {304 0 262 30}
 								}
 								FrameImageFace {
 									name string {"button"}
@@ -2208,7 +2210,8 @@ Project {
 						Composite {
 							name string {"ChoiceRow"}
 							clip digit {1}
-							geometry rectangle {0 0 260 24}
+							wide_w digit {0.6}
+							geometry rectangle {0 0 268 24}
 							children [3] {
 								ColorFace {
 									name string {"bgf"}

@@ -211,13 +211,13 @@ def row():
     more = WIDER / 2
     return wide(box("Row", (0, 0, ROW_W, ROW_H), [
         color("bg0", None, (154, 154, 161, 215)), color("bg1", None, (144, 144, 150, 215), hidden=True),
-        color("head", (0, 5, ROW_W, ROW_H - 7), (47, 36, 20, 215), (47, 36, 20, 60), (47, 36, 20, 40), (47, 36, 20, 180), hidden=True),
+        wide(color("head", (0, 5, ROW_W, ROW_H - 7), (47, 36, 20, 215), (47, 36, 20, 60), (47, 36, 20, 40), (47, 36, 20, 180), hidden=True), 0, WIDER),
         color("bgf", None, GOLD + (120,), GOLD + (60,), GOLD + (60,), GOLD + (120,), state="row"),
         color("bga", None, GOLD + (36,), state="chosen"),
         text("title", (8, 4, 500, ROW_H - 6), "", "hm_16", 3, WHITE, more=["skew vector {-10 0}"], hidden=True),
         text("label", (10, 0, cx - 20, ROW_H), "", scale=0.86),
-        text("tag", (10, 17, cx - 20, 12), "", "hn_14", 3, (108, 44, 12), 0.85, hidden=True),
-        wide(text("info", (cx, 0, cw, ROW_H), "", "hm_16", 5), more, more),
+        text("tag", (10, 13, cx - 20, 15), "", "hn_14", 3, (108, 44, 12), 0.78, hidden=True),
+        wide(text("info", (cx, 0, cw - 6, ROW_H), "", "hm_16", 5), more, more),
         wide(pulldown("button", (cx, 3, cw, 24)), more, more), wide(pulldown("buttono", (cx, 3, cw, 24), True, "row"), more, more),
         wide(pulldown("buttoni", (cx, 3, cw, 24), tint=(170, 170, 172), hidden=True), more, more),
         wide(text("value", (cx + 10, 3, cw - 40, 24), "", "hm_16", 3), more, more),
@@ -286,15 +286,15 @@ over = [
         color("base", (20, 58, 280, 8), (60, 60, 64)), color("part", (20, 58, 0, 8), GOLD), text("hint", (10, 72, 300, 20), "", "hm_16", 4, DIM, 0.85)])], hidden=True),
     box("ToolTip", (0, 438, 640, 42), [
         color("bg", None, BLACK),
-        W("ToolTipFace", "tip", (0, 8, 640, 34), ["text_color " + rgba(PALE), "scale_x digit {1.15}", "scale_y digit {1.15}"]),
+        W("ToolTipFace", "tip", (0, 8, 640, 34), ["lock digit {1}", "text_color " + rgba(PALE), "scale_x digit {1.15}", "scale_y digit {1.15}"]),
         box("Message", (0, 0, 640, 42), [color("bg", (0, 0, 640, 42), (24, 60, 30), (24, 60, 30), (10, 26, 13), (10, 26, 13)),
                                          color("bad", (0, 0, 640, 42), (120, 26, 18), (120, 26, 18), (60, 12, 8), (60, 12, 8)),
                                          text("text", (12, 6, 616, 28), "", "hm_16", 4, WHITE)], hidden=True)]),
 ]
 
-choice = box("ChoiceRow", (0, 0, 260, 24), [
+choice = wide(box("ChoiceRow", (0, 0, 268, 24), [
     color("bgf", None, GOLD + (222,), state="row"), image("dot", (4, 10, 4, 4), "image/system/dot.png", tint=(71, 71, 80)),
-    text("label", (12, 1, 244, 24), "", "hm_16")], clip=True)
+    text("label", (12, 1, 244, 24), "", "hm_16")], clip=True), 0, WIDER / 2)
 
 # One root: each page a part of it, shown alone; the script opens the root again to go from one to another.
 root = W("RootWindow", "RspecRoot", None, ["has_script digit {1}", "wide_page digit {240}", "wide_side digit {0}", "navigate_wraparound digit {0}"],

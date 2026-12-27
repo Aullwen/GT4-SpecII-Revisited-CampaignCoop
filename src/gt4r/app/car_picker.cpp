@@ -1693,7 +1693,7 @@ public:
             if (!r.choices.empty()) {
                 o.options = r.choices, o.option = size_t(std::max(r.choice, 0)), o.choose = [act](size_t to) { act("choose", int(to)); };
             } else o.press = [act] { act("press", 0); }, o.press_hint = r.opens ? "open" : "choose";
-            if (r.note.find("Square") != std::string::npos) o.other = [act] { act("other", 0); }, o.other_hint = "favorite";
+            if (r.note.find("Square:") != std::string::npos) o.other = [act] { act("other", 0); }, o.other_hint = "favorite";
             rows_.rows.push_back(std::move(o));
         }
         NativePage::Look l;

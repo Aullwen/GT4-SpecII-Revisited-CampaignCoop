@@ -837,6 +837,20 @@ private:
         case Page::Event:
             l.side = destination(ed_.league);
             if (ed_.field.empty()) add("No opponents yet.");
+            // (the picture chosen, while its row is on)
+            if (const int at = p.rows.selected; at >= 0 && at < int(p.rows.rows.size()) && (p.rows.rows[size_t(at)].label == "Banner" || p.rows.rows[size_t(at)].label == "Ticket")) {
+                const bool ticket = p.rows.rows[size_t(at)].label == "Ticket";
+                l.aside.shown = l.aside.over = true, l.aside.name = ticket ? "The ticket" : "The banner";
+                l.paint = [this, ticket](App& app, Ui& ui, const std::string& place, const gt3r::UiRect& r) {
+                    if (place != "aside") return;
+                    EventPicture& picture = ticket ? ticket_ : banner_;
+                    const float k = std::min(r.w / float(picture.w), r.h / float(picture.h)), w = float(picture.w) * k, h = float(picture.h) * k;
+                    const SDL_FRect at{r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h};
+                    ui.fill(at.x, at.y, at.w, at.h, colors::kPanel);
+                    picture.draw(app.renderer(), at);
+                    if (!picture.tex) ui.text_center_in(at.x, at.w, at.y + at.h / 2 - 5, "No picture", colors::kDim);
+                };
+            }
             break;
         case Page::Race:
         case Page::Courses:

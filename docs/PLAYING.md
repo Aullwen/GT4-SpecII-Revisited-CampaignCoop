@@ -880,6 +880,8 @@ GT4R_DATA_DIR=<a scratch folder> SDL_AUDIODRIVER=dummy gt4r <disc> \
 - The online lobby is on the game's menus too (`docs/specs/lobby-pages.md`): `GT4R_LOBBY_PAGES=0` keeps the app's own pages, which also
   take over when a picture or the script cannot be used. `GT4R_MENU_PROJECTS=<folder>` reads `<folder>/lobby/lobby.mproject` and `.adc`
   in place of the built-in ones. `--host` or `--join <code>` opens a lobby at once.
+- The R-Spec Menu, Settings and the pages they open are on the game's menus as well (`docs/specs/rspec-menu-pages.md`):
+  `GT4R_RSPEC_PAGES=0` keeps the app's own pages, `<folder>/rspec/` of `GT4R_MENU_PROJECTS` is theirs.
 - `--screen quickrace` with `GT4R_QUICKRACE="event=am_sunday_0002,car=ford_gt_05,start"` starts a Quick race at once
   (`event=arcade:tsukuba`, `license:l0b0001`, `mission:<label>`; a custom race `page=custom,course=tsukuba,grid=ka_01:2/cobra_67:0,place=1`;
   the top of `src/gt4r/app/screen_quick_race.cpp`).
