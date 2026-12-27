@@ -168,6 +168,13 @@ TEST(rspec_page_rows) {
     // The list of its values, over its button.
     p.key(menu::Key::Accept);
     CHECK(p.at({"Drop"}).visible());
+    // The pointer reaches the list of values, and what is beside it.
+    bool values = false, beside = false;
+    for (const menu::FocusCandidate& c : menu::focus_candidates(*p.rt->open_pages().at(0), false)) {
+        values |= c.widget.get() == &p.at({"Drop", "Box", "Scroll", "List"});
+        beside |= c.widget.get() == &p.at({"Drop", "Beside"});
+    }
+    CHECK(values && beside);
     p.key(menu::Key::Left);
     CHECK_EQ(p.last(), std::string("rows/1/step/1"));
     p.key(menu::Key::Down), p.key(menu::Key::Accept);

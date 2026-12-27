@@ -1748,10 +1748,23 @@ Project {
 				Composite {
 					name string {"Drop"}
 					has_script digit {1}
-					can_focus digit {1}
 					visible digit {0}
 					geometry rectangle {0 0 640 480}
-					children [1] {
+					children [2] {
+						Composite {
+							name string {"Beside"}
+							has_script digit {1}
+							can_focus digit {1}
+							geometry rectangle {0 0 640 480}
+							children [1] {
+								ColorFace {
+									name string {"face"}
+									color [1] {
+										RGBA {0 0 0 0}
+									}
+								}
+							}
+						}
 						Composite {
 							name string {"Box"}
 							geometry rectangle {330 100 268 240}

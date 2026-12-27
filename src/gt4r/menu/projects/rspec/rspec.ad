@@ -629,6 +629,7 @@ module RspecProject::RspecRoot
             row["dot"].visible = i == now;
         }
         names.focus_index = now < 0 ? 0 : now;
+        setTip(lobby.getNote("rows", index));
         Drop.visible = true;
         RspecRoot.setFocus(names);
         main::sound.play("ok");
@@ -881,13 +882,6 @@ module RspecProject::RspecRoot::Rows::Pane::Back
 // (nothing of the page behind is reached: a press beside the box closes it)
 module RspecProject::RspecRoot::Drop
 {
-    function onActivate(context, event)
-    {
-        main::sound.play("cancel");
-        closeDrop();
-        return EVENTRESULT_FILTER;
-    }
-
     function onCancel(context, event)
     {
         main::sound.play("cancel");
@@ -900,8 +894,18 @@ module RspecProject::RspecRoot::Drop
         if (event.keysym == KEY_ACCEPT || event.keysym == KEY_CANCEL)
             return EVENTRESULT_CONTINUE;
         // (the pointer beside the box had taken the cursor)
-        if (RspecRoot.getFocusedWidget() == Drop)
+        if (RspecRoot.getFocusedWidget() == Drop::Beside)
             RspecRoot.setFocus(Drop::Box::Scroll::List);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module RspecProject::RspecRoot::Drop::Beside
+{
+    function onActivate(context, event)
+    {
+        main::sound.play("cancel");
+        closeDrop();
         return EVENTRESULT_FILTER;
     }
 }
