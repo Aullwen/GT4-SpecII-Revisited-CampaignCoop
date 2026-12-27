@@ -224,6 +224,7 @@ wide_menus = on          ; on: the game's menus fill a wide screen | off: 4:3 in
 stretch_images_to_16_9 = auto ; auto (on with a mod drawn for a 16:9 TV) | on | off
 vsync = on               ; on | off
 limit_60fps = off        ; on: about 60 frames a second on a faster display
+race_display = original  ; original | gt7 (license tests, B-spec, replays and two players keep the original)
 show_fps = off           ; on | off
 fps_resolution = off     ; on: the frame rate counter shows the 3D resolution too (Developer tools)
 gamma = 1.00             ; 0.50 .. 2.00

@@ -66,6 +66,7 @@
 #include "gt4r/race/drive_camera.h"
 #include "app/camera_editor.h"
 #include "gt4r/race/race_fade.h"
+#include "gt4r/race/live_gaps.h"
 #include "gt4r/race/race_flow.h"
 #include "gt4r/race/split_lists.h"
 #include "gt4r/race/rail_simulation.h"
@@ -3548,6 +3549,33 @@ public:
     // read back x 0.1 (vf3 0x3A3778), then written by 0x3B0230: three digits, a point and the tenth ("085.3"; at or under 0
     // "\x7F\x7F\x7F.\x7F"), the unit's name joined with no space (0x472680: "km/h", "mph"). No word of the display's.
     std::string machine_speed_text(const RaceHud& hud) const { return race::machine_speed_line(machine_speed_, hud.mph()); }
+    // Ours: the GT7 style display's leaderboard: the field in race order, each car's name (an online race's: the player's) and its
+    // time behind the leader.
+    void fill_standings(HudState& h, const race::RaceFlow& flow, std::span<const race::CarState> cars, size_t target) const {
+        h.field_size = int(cars.size());
+        const double len = world_->lap_length();
+        const auto along = [&](size_t i) {
+            const int counter = flow.car(i).counter;
+            // (short of the line on the grid; the first crossing brings no lap)
+            return double(std::max(counter, 1)) * len + cars[i].course_v - (counter == 0 && cars[i].course_v > len * 0.5 ? len : 0.0);
+        };
+        const size_t n = std::min(cars.size(), flow.car_count());
+        std::vector<double> at(n);
+        for (size_t i = 0; i < n; ++i) at[i] = along(i);
+        live_gaps_.update(flow.time_ms(), at);
+        for (const size_t car : flow.order()) {
+            if (car >= n) continue;
+            HudState::Standing st;
+            st.place = int(h.standings.size()) + 1;
+            st.name = car_short_name(car);
+            // (finished cars by their times)
+            const size_t first = flow.order().front();
+            st.gap_ms = car == first ? 0 : flow.car(car).finished && flow.car(first).finished ? flow.run_ms(car) - flow.run_ms(first) : live_gaps_.gap(at[car]);
+            st.player = car == target;
+            h.standings.push_back(std::move(st));
+        }
+    }
+
     void fill(HudState& h, const RaceHud& hud) const {
         const std::span<const race::CarState> cars = shown();
         const bool demo = demonstrating();
@@ -3619,6 +3647,8 @@ public:
         }
         const race::RaceFlow& flow = shown_flow();
         h.place = flow.place(target);
+        h.standings.clear();
+        if (h.gt7 && !h.replay) fill_standings(h, flow, cars, target);
         // The best lap's ghost while its lap runs: counted in Position, and its mark on the map (✔ 25-sound-cars: Position 2 and
         // the ghost's mark beside the player's).
         if (target == 0 && !replaying_ && ghost_car()) h.place = place_with_ghost(h.place), h.cars.push_back({ghost_car()->position.x, ghost_car()->position.z});
@@ -4999,6 +5029,7 @@ private:
     s64 net_step_clock_ = 0;      // (the race's clock at the step's start)
     bool pit_pending_ = false;    // `pit=1` not taken yet
     std::vector<std::string> player_names_;
+    mutable race::LiveGaps live_gaps_; // (the GT7 style display's alone)
     std::vector<OnlineRaceUi::Label> labels_; // and where its cars are in the picture
     race::ResultBoard board_;
     float distance_ = 0, bspec_distance_ = 0;
@@ -6495,6 +6526,7 @@ public:
         const bool license_fading = is_license(sequence_) && !prologue_hud_ && results_shown();
         if (setup_.hud && !monitor_up && (!results_shown() || !is_license(sequence_) || (prologue_hud_ && license_page()) || license_fading)) {
             if (hud_ && hud_->ready()) {
+                hud_state_.gt7 = app.video().race_display == settings::RaceDisplay::Gt7;
                 race_->fill(hud_state_, *hud_);
                 clear_line_under_rows();
                 // At the player's finish the display stays full 1 s, then fades out over 0.25 s (RaceDisplay::vf41 0x3A1568,

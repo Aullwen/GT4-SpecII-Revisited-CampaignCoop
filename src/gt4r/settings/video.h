@@ -14,6 +14,7 @@
 //   limit_60fps = off        ; on: displays faster than 60 Hz get about 60 frames a second
 //   thermal = auto           ; auto | off: phones and tablets, the frame rate stepped down as the device warms and back up as
 //                            ; it cools (Android's thermal headroom; app/app_thermal.cpp), never over what the line above gives
+//   race_display = original  ; original | gt7 (a display after Gran Turismo 7's in the player's own races; app/race_hud.cpp)
 //   show_fps = off           ; on: the frames drawn a second in the top left corner
 //   fps_resolution = off     ; on: with show_fps, the 3D resolution now beside them (Developer tools)
 //   msaa = auto              ; auto (the performance benchmark's, else 4; phones and tablets: 2) | 1 | 2 | 4 | 8
@@ -95,6 +96,10 @@ using WeatherEffects = gt3r::render::WeatherEffects;
 // suppressed) and raises the far plane and gadget cull distance.
 enum class DrawDistance { Original, Unlimited };
 
+// The race display: the disc's own, or one after Gran Turismo 7's (ours; a race the player drives alone on the screen: license
+// tests, B-spec, replays and two-player halves keep the disc's).
+enum class RaceDisplay { Original, Gt7 };
+
 struct Video {
     bool fullscreen = false, vsync = true, limit_60fps = false, show_fps = false;
     bool fps_resolution = false; // the frame rate counter shows the 3D resolution too (Developer tools)
@@ -103,6 +108,7 @@ struct Video {
     // Stretch images to 16:9: a mod's pictures drawn narrow for a TV that stretches the console's picture to 16:9 (4/3 wider in shape
     // than the disc's) drawn 4/3 wider about their middles, in their shape (app/picture_shape.h); the pages and everything else as they are.
     Stretch stretch_16_9 = Stretch::Automatic;
+    RaceDisplay race_display = RaceDisplay::Original; // (taken at each picture)
     bool wide_menus = true; // the game's menus reach the sides of a picture wider than 4:3 (menu/wide_page.h); off: 4:3 in its middle
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
@@ -132,7 +138,7 @@ struct Video {
     void save(gt3r::IniDocument& config) const;
 };
 
-// The settings as config.ini's [video] words, for the log: "fullscreen off, vsync on, msaa 4, ... gpu auto" (show_fps and
+// The settings as config.ini's [video] words, for the log: "fullscreen off, vsync on, msaa 4, ... gpu auto" (show_fps, race_display and
 // loading_page left out: they do not change the 3D picture or its cost).
 std::string describe(const Video& v);
 
