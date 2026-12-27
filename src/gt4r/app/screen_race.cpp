@@ -3787,6 +3787,11 @@ public:
         }
     }
     // A line of the race's text shown for three seconds (RaceDisplay::vf19 through 0x38BC98); its time.
+    // The same line for a replay without the race display (an online race's), a little longer: its text and how strong it is.
+    std::pair<std::string, float> plain_notice() const {
+        const float t = float(notice_time_);
+        return {notice_, t < 0 || t > 5 ? 0.0f : std::clamp(std::min(t, 5 - t) / 0.3f, 0.0f, 1.0f)};
+    }
     void post_notice(std::string text) { notice_ = std::move(text), notice_time_ = 0; }
     // Race steps since the display's car's last lap line came up (-1: none, or the last line was a test's or a machine test's).
     int lap_line_steps() const { return license_line_ms_ < 0 && machine_line_.empty() ? event_steps_ : -1; }
@@ -5936,7 +5941,7 @@ public:
             if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Start)) return menus_ ? leave_to_menus(app) : app.pop();
             return;
         }
-        if (race_ && !stand_in_note_.empty() && race_->replaying()) race_->post_notice(std::exchange(stand_in_note_, {}));
+        if (race_ && !stand_in_note_.empty() && race_->replaying()) race_->post_notice(stand_in_line_ = std::exchange(stand_in_note_, {}));
         if (shown_results_) return update_shown_results(app, m, dt);
         gt4_photo_pause_ = gt3r::to_lower(app.config().get("replays", "gt4_photo_pause").value_or("on")) != "off";
         if (race_) race_->set_effect_settings(app.effect_settings()), race_->set_replay_style(settings_.replay_mode == "DIVE" ? race::ReplayStyle::Dive : settings_.replay_display ? race::ReplayStyle::Display : race::ReplayStyle::Plain), race_->set_replay_display(settings_.replay_display);
@@ -6611,7 +6616,14 @@ public:
             }
         }
         if (shown_results_) draw_shown_results(ui);
-        else if (setup_.shown_race && race_->replaying() && !replay_paused_ && !photo_ && !free_photo_ && !export_ && settings_.replay_display) OnlineRaceUi::draw_names(ui, race_->labels(), race_->shown_names());
+        else if (setup_.shown_race && race_->replaying() && !photo_ && !free_photo_ && !export_) {
+            if (settings_.replay_display && !replay_paused_) OnlineRaceUi::draw_names(ui, race_->labels(), race_->shown_names());
+            if (const auto [text, strength] = race_->plain_notice(); !settings_.replay_display && strength > 0) {
+                const float w = std::min(Ui::text_width(text) + 20, ui.width() - 24), x = (ui.width() - w) / 2;
+                ui.fill_round(x, 20, w, 18, 5, Color{12, 14, 20, u8(190 * strength)});
+                ui.text(x + 10, 24, Ui::elide(text, w - 20), Color{255, 255, 255, u8(255 * strength)});
+            }
+        }
         if (paused_) {
             if (online_) {
                 pause_question_.render(ui);
@@ -7821,7 +7833,7 @@ private:
             ui.text(x + 44 + w * 0.27f, ry, Ui::elide(r.car, w * 0.4f), order[k] == 0 ? c : colors::kDim);
             ui.text_right(x + w - 14, ry, r.finished ? race::format_lap_time(r.total_ms) : r.retired ? std::string("Out") : std::string("Did not finish"), c);
         }
-        std::string line = race_ && race_->shown_damaged() ? "The rest of this replay is damaged." : setup_.shown_race->cut_short ? "The recording stopped here: the race was too long." : "";
+        std::string line = race_ && race_->shown_damaged() ? "The rest of this replay is damaged." : setup_.shown_race->cut_short ? "The recording stopped here: the race was too long." : stand_in_line_;
         if (save_failed_) line = "The replay could not be saved.";
         else if (unsaved_replay_ && replay_kept_) line = "Saved: find it in the Replay Theater.";
         if (!line.empty()) ui.text_center(y + h - 30, line, colors::kDim);
@@ -9681,7 +9693,7 @@ private:
     std::shared_ptr<const race::ReplayFile> unsaved_replay_; // (the lobby's: Square saves it)
     bool replay_kept_ = false, save_failed_ = false, shown_results_ = false, shown_results_done_ = false;
     double shown_results_time_ = 0;
-    std::string stand_in_note_, replay_error_;
+    std::string stand_in_note_, stand_in_line_, replay_error_;
     std::unique_ptr<net::NetRace> online_; // an online race between its machines (null: a race of this one)
     std::unique_ptr<RaceHud> hud_;
     std::unique_ptr<PrologueHud> prologue_hud_; // (Prologue's display, when the disc's is not Gran Turismo 4's)
