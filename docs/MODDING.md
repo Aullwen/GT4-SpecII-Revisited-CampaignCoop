@@ -331,7 +331,10 @@ tbk_3 = 12500                          ; credits, optional
 - A maker's own tune shop never lists `tbk_5` and `sus_original`: Spec II sells those at the tuners' shops only.
 - The standard parts are always the car's: they cost nothing and are not listed. Standard tires are parts like any other,
   so `shop` must name them to sell them.
-- One of `nat_`, `tbk_` and `spc_` at a time, as in the shop: naming one in `stock` takes the donor's others off.
+- `stock` may name an NA tune, a turbo kit and a supercharger together (`stock = nat_2, tbk_3, spc_on`): the car comes with all
+  of them and their power gains multiply. Naming only some of them takes the donor's other kits off; a turbo the donor has from the factory stays.
+- The tune shop still fits one of the three at a time, as the game's own page does: an owner who buys or refits one there loses
+  the others. To keep a combination, leave `nat_*`, `tbk_*` and `spc_on` out of `shop`.
 - With a `wtr_2` in `stock`, `wtr_1` is done already and is not sold.
 - `[drivetrain]`, `[raw.GEAR]` and the like write the standard part. If `stock` fits another gearbox, that one's own ratios are used.
 - Parts from `donor` keep that car's figures (springs and brakes are scaled with this car's weight), so choose a car of a

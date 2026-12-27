@@ -165,7 +165,6 @@ ModCarExtraParts fit_parts(const ModCarParts& parts, std::vector<FitEntry>& fits
     // ---- what it comes with
     const std::string lacks = parts.donor.empty() ? " (donor in [parts]: a disc car that has it)" : "";
     std::vector<PartPick> named; // a kind of part once
-    std::string breathing;       // the tuned engine, the turbo or the supercharger named: one of them at a time
     for (const PartPick& p : parts.stock) {
         if (const auto it = std::find_if(named.begin(), named.end(), [&](const PartPick& n) { return n.type == p.type; }); it != named.end()) {
             if (it->category != p.category) warnings.push_back("[parts] stock: " + p.item + " and " + it->item + " are one kind of part; the first is fitted");
@@ -173,10 +172,6 @@ ModCarExtraParts fit_parts(const ModCarParts& parts, std::vector<FitEntry>& fits
         }
         named.push_back(p);
         const bool standard = p.category == PartPick::kStandard, air = (p.type == 13 || p.type == 14 || p.type == 28) && !standard;
-        if (air && !breathing.empty()) {
-            warnings.push_back("[parts] stock: " + p.item + " and " + breathing + " do not go together; the first is fitted");
-            continue;
-        }
         if (p.type == kStiffnessPart) {
             extra.stiffness = p.category == 1;
             continue;
@@ -189,11 +184,11 @@ ModCarExtraParts fit_parts(const ModCarParts& parts, std::vector<FitEntry>& fits
             warnings.push_back("[parts] stock: the donor has no " + p.item + (t == 25 ? "" : lacks));
             continue;
         }
-        if (air) {
-            breathing = p.item;
+        // A tuned engine, a turbo kit and a supercharger: all the file names (the engine takes each one's factors), none of the
+        // donor's others. The shop's page fits one at a time.
+        if (air)
             for (int other : {13, 14, 28})
-                if (other != t) set_stock(other, find(other, 0));
-        }
+                if (std::none_of(parts.stock.begin(), parts.stock.end(), [&](const PartPick& n) { return n.type == other; })) set_stock(other, find(other, 0));
         if (changed && stock(t) != find(t, category)) changed->push_back(p);
         for (int k = t; k <= last; ++k) set_stock(k, find(k, category));
     }

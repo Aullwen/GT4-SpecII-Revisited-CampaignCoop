@@ -448,7 +448,7 @@ TEST(mod_car_parts_in_the_menus) {
     }
     for (const std::string& s : sold) std::printf("  %s\n", s.c_str());
     // (the parts it comes with are its own, listed as owned)
-    CHECK(sold == std::set<std::string>({"muf_sports", "muf_racing", "sus_racing", "wtr_1", "wtr_2", "wtr_3", "tir_s2", "tir_s3"}));
+    CHECK(sold == std::set<std::string>({"muf_sports", "muf_racing", "sus_racing", "wtr_1", "wtr_2", "wtr_3", "tir_s2", "tir_s3", "rig_on"}));
     // The first exhaust, bought: the sports one at the file's price.
     const s64 money = game.money;
     press({menu::Key::Accept});

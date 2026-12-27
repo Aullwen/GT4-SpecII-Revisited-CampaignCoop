@@ -172,9 +172,16 @@ TEST(mod_car_parts_fitted) {
         CHECK(!Built("[parts]\nstock = tbk_5\n").warnings.empty());
     }
     { // what does not go together, and what the car has not
-        const Built b("[parts]\nstock = nat_1, tbk_2, muf_racing, muf_sports, brk_x, lsd_stock\nshop = tbk_5\n");
-        CHECK(stock(b.set, 13) == fit(13, 1).code && stock(b.set, 14) == 0 && stock(b.set, 20) == fit(20, 3).code);
-        CHECK(b.warnings.size() == 4);
+        const Built b("[parts]\nstock = muf_racing, muf_sports, brk_x, lsd_stock\nshop = tbk_5\n");
+        CHECK(stock(b.set, 20) == fit(20, 3).code);
+        CHECK(b.warnings.size() == 3);
+    }
+    { // a tuned engine, a turbo and a supercharger: together when all are named, else the one named alone
+        const std::vector<db::FitEntry> theirs = {fit(28, 1)};
+        const Built all("[parts]\nstock = spc_on, nat_1, tbk_2\ndonor = z\n", theirs);
+        CHECK(all.warnings.empty() && stock(all.set, 13) == fit(13, 1).code && stock(all.set, 14) == fit(14, 2).code && all.extra.supercharger == fit(28, 1).code);
+        const Built one("[parts]\nstock = nat_1\n");
+        CHECK(one.warnings.empty() && stock(one.set, 13) == fit(13, 1).code && stock(one.set, 14) == 0 && one.extra.supercharger == db::ModCarExtraParts::kNone);
     }
     for (const db::PartItem& k : db::part_items()) {
         const auto p = db::parse_part_pick(db::part_item_name(k.type, k.category));
