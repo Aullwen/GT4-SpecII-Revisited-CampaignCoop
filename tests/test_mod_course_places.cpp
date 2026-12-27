@@ -106,7 +106,9 @@ TEST(mod_course_lobby_needs_the_same_course) {
     a.courses["new_ring"] = {std::string(64, '4'), "New ring"};
     a.lobby.want_race("new_ring");
     CHECK(a.lobby.mine().course == "new_ring" && a.lobby.mine().course_digest == std::string(64, '4'));
-    CHECK(a.lobby.course_problem(1).find("New ring must be installed") != std::string::npos);
+    CHECK(!a.lobby.course_problem(1).empty()); // (at once; its reason follows with the guest's answer)
+    CHECK(pump([&] { return a.lobby.course_problem(1).find("New ring must be installed") != std::string::npos; }));
+    CHECK(a.session.in_lobby());
     // A course of the disc asks nothing of anyone.
     a.lobby.change([](net::Member& m) { m.course = "tsukuba"; });
     CHECK(pump([&] { return b.lobby.host_member().course == "tsukuba" && b.lobby.host_member().course_digest.empty() && a.lobby.member(1).course_digest.empty(); }));
