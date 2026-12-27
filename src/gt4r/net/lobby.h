@@ -164,7 +164,7 @@ public:
 
     // The host, its menus done: loads the race once every player's are (sequence 8 and a car), and not while one of their
     // cars cannot race. `waiting_for` says what it waits for.
-    void want_race(const std::string& course) { wanted_ = course; }
+    void want_race(const std::string& course);
     std::string waiting_for();
     // The disc's side (net/car_choice.h), set by whoever has the disc: a car's digest, why a car cannot race here ("" : it
     // can), and its equipment as raced on a course.

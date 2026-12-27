@@ -281,6 +281,12 @@ void Lobby::change(const std::function<void(Member&)>& f) {
     publish();
 }
 
+// The course is the record's first: the players answer the record for a mod course (course_problem), so none starts unasked.
+void Lobby::want_race(const std::string& course) {
+    if (host() && mine_.course != course) change([&](Member& m) { m.course = course; });
+    wanted_ = course;
+}
+
 void Lobby::set_cpu_cars(std::vector<CarChoice> cars) {
     if (!host()) return;
     if (cars.size() > size_t(gt3r::net::kMaxCpuCars)) cars.resize(size_t(gt3r::net::kMaxCpuCars));
