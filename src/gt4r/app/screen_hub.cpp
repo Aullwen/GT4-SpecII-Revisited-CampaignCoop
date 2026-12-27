@@ -179,12 +179,13 @@ private:
         struct Tile {
             int action, group;
             const char* icon; // a picture of the disc's
+            int width = 99;   // drawn 45 high, as Options' own are; the home map's are taller pictures
         };
         static constexpr Tile kTiles[] = {
             {7, 0, "image/option/Misc.png"},           {32, 0, "image/option/Steering.png"},   {26, 0, "image/option/Race.png"},
-            {30, 0, "image/gtmode/home/diary.png"},    {28, 0, "image/option/Language.png"},       {9, 1, "image/gtmode/home/save.png"},
-            {22, 1, "image/gtmode/home/status.png"},   {27, 1, "image/gtmode/home/garage.png"},    {25, 1, "image/gtmode/home/trade.png"},
-            {20, 2, "image/gtmode/home/option.png"}, {8, 2, "image/option/JP/Controller.png"}, {21, 2, "image/gtmode/home/oil_icon.png"},
+            {30, 0, "image/gtmode/home/diary.png", 48},    {28, 0, "image/option/Language.png"},       {9, 1, "image/gtmode/home/save.png", 49},
+            {22, 1, "image/gtmode/home/status.png", 45},   {27, 1, "image/gtmode/home/garage.png", 48},    {25, 1, "image/gtmode/home/trade.png", 49},
+            {20, 2, "image/gtmode/home/option.png", 48}, {8, 2, "image/option/JP/Controller.png"}, {21, 2, "image/gtmode/home/oil_icon.png", 26},
             {23, 2, "image/option/Unit.png"},
         };
         const DiscInfo& d = app.disc()->info();
@@ -202,7 +203,7 @@ private:
             for (const Tile& t : kTiles) {
                 if (t.action != item.action) continue;
                 menu::LobbyRow& r = groups[t.group].emplace_back();
-                r.label = item.label, r.image = t.icon;
+                r.label = item.label, r.image = t.icon, r.state = t.width;
                 r.note = (item.note.empty() ? std::string() : item.note + ".   ") + item.help;
                 if (item.action == 7) r.note += "   " + plain_prompts(way_back(app));
                 if (item.action == 25) r.note = disc_line(d) + ".   " + r.note;

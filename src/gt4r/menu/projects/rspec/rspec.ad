@@ -170,6 +170,12 @@ module RspecProject::RspecRoot
                     continue;
                 tile["label"].text = lobby.getLabel(name, i);
                 tile["icon"].image_path = lobby.getImage(name, i);
+                // (as wide as the picture's shape asks for)
+                var wide = lobby.getState(name, i);
+                if (wide <= 0)
+                    wide = 99;
+                tile["icon"].w = wide;
+                tile["icon"].x = (99.0 - wide) / 2;
                 tile["icon"].doInitialize(context);
             }
         }
