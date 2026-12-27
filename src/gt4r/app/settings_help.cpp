@@ -19,6 +19,7 @@ constexpr Help kHelp[] = {
     {"VSync", "Lowest input delay shows each picture at once; No tearing waits for the display."},
     {"Frame rate", "How many pictures a second are drawn: as many as the display shows, or fewer."},
     {"Thermal control", "Lowers the frame rate as the device warms up, and raises it again as it cools."},
+    {"Race display", "Speed, place, times and map as the disc draws them, or in the style of Gran Turismo 7."},
     {"Frame rate counter", "Shows the frames a second in a corner of the screen."},
     {"Gamma", "How bright the middle tones of the picture are."},
     {"Performance benchmark", "Measures this device, and sets what Automatic stands for in the settings below."},
