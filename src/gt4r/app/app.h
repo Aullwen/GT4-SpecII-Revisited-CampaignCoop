@@ -352,6 +352,10 @@ public:
     SDL_FRect safe_area_window() const; // (app_settings.cpp) the window clear of a phone's cutout and rounded corners
     std::string mods_dir() const { return data_dir_ + "mods"; }
     const std::string& last_error() const { return last_error_; }
+    // Where the game was left for the app's own menu, which goes back there: "arcade" its title, "gtmode" Gran Turismo mode's map
+    // ("" nowhere yet, with this disc).
+    const std::string& left_game_at() const { return left_game_at_; }
+    void set_left_game_at(std::string project) { left_game_at_ = std::move(project); }
     int frame() const { return frame_; }
     // The time the frames have taken, for what moves by itself on a page: the machine's, but in pictures (--shot, --sweep) a 60th of
     // a second a frame.
@@ -492,6 +496,7 @@ private:
     void forget_disc_music();
     bool db_tried_ = false;
     u32 mods_generation_ = 0;
+    std::string left_game_at_;
     gt3r::IniDocument config_;
     gt3r::IniDocument discs_; // the discs remembered, apart from GT4 Revisited's (settings/disc_list.h)
     std::string data_dir_, config_path_;
@@ -604,6 +609,8 @@ std::unique_ptr<Screen> make_menu_viewer(App& app);
 // them (screen_menu_viewer.cpp). On the title, Select or the R-Spec button leaves it.
 // (`new_card`: a new game, to be made in this folder: save/save_library.h.)
 std::unique_ptr<Screen> make_game_screen(App& app, const std::string& new_card = {});
+// The game where it was left for the app's menu (App::left_game_at).
+std::unique_ptr<Screen> make_game_screen_at(App& app, std::string place);
 // The game's menus opened at Arcade's Multi-LAN Race (the home screen's Online battle): the online lobby first; back from it,
 // the home screen again.
 std::unique_ptr<Screen> make_online_game_screen(App& app);

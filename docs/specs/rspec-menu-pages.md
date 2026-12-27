@@ -75,7 +75,7 @@ on a Spec II v1.10 disc (Linux): `[x]` seen on both, `[ ]` not seen here, with t
 ### R-Spec Menu
 Opened from the title's R-Spec Settings (right above Options), the R-Spec button or Select.
 Play; Resume race (with a suspended race); Quick race; Event creator; Online battle (a disc that has it); Saved games; Save
-editor; Car database; Discs; Settings; Controls (the device in use); Mods (how many); Developer tools; Quit (not on iOS); the
+editor; Car database; Discs; Settings; Controls (the device in use); Mods (how many); Developer tools; Exit Game, the red sign (not on iOS); Go Back, the green sign, to the title or the map the menu was opened from; the
 version; the disc's name; how to come back here from the game; the disc's problem; the last error.
 
 ### Settings

@@ -164,10 +164,10 @@ void LobbyCarPicker::add_cars(menu::LobbyRows& rows, bool speeds) {
         const Entry& e = list_[i];
         menu::LobbyRow& r = rows.emplace_back();
         r.label = e.car->name, r.opens = e.garage < 0 && o_.colors;
-        int ps = cars_->display_ps(*e.car);
+        float ps = float(cars_->display_ps(*e.car));
         if (e.garage >= 0) {
             const CarPickerOptions::GarageCar& g = o_.garage[size_t(e.garage)];
-            if (int(g.power_ps) > 0) ps = int(g.power_ps);
+            if (g.power_ps > 0) ps = g.power_ps; // (with its fraction: rounded once, in HP)
             r.mark = std::find(garage_favorites_.begin(), garage_favorites_.end(), garage_key(e.garage)) != garage_favorites_.end();
             r.detail = "Garage", r.note = "Race it as built.   Square: favorite or not.";
         } else {
@@ -178,7 +178,7 @@ void LobbyCarPicker::add_cars(menu::LobbyRows& rows, bool speeds) {
         }
         if (speeds)
             if (const float kmh = speed_of(e.car); kmh > 0) r.value = number(kmh) + " km/h   ";
-        r.value += ps > 0 ? std::to_string(hp(float(ps))) + " HP" : "- HP";
+        r.value += ps > 0 ? std::to_string(hp(ps)) + " HP" : "- HP";
         if (e.car->layout()[0]) r.value += std::string("   ") + e.car->layout();
     }
 }
@@ -373,7 +373,7 @@ const LobbyCarPicker::Car& LobbyCarPicker::car() {
     float ps = cars_->display_ps(*c) > 0 ? float(cars_->display_ps(*c)) : stats.power_ps;
     if (garage >= 0) { // as built
         const CarPickerOptions::GarageCar& g = o_.garage[size_t(garage)];
-        if (g.power_ps > 0) ps = float(g.power_ps);
+        if (g.power_ps > 0) ps = g.power_ps;
         if (g.weight_kg > 0) stats.weight_kg = float(g.weight_kg);
         if (g.top_speed_kmh > 0) stats.top_speed_kmh = g.top_speed_kmh;
     }
