@@ -620,6 +620,9 @@ struct RaceRequest;
 namespace net {
 struct OnlineRace;
 }
+namespace race {
+struct ReplayFile;
+}
 namespace race::suspend {
 struct Checkpoint;
 }
@@ -648,8 +651,23 @@ struct RaceStart {
     std::vector<int> grid_slots;
     // Launched from Quick race: nothing goes into the saved game (GLCH.is_quick_race = 1, never career_linked).
     bool quick_race = false;
+    // An online race's replay as the race is left (null: nothing was recorded); `watch`: the player asked to see it now.
+    std::function<void(std::shared_ptr<const race::ReplayFile> replay, bool watch)> keep_replay;
+    // Such a replay played (in place of a race) over the screen it was kept by. `below`, each frame, lets that screen's work go
+    // on under it: `close` ends the replay, `note` is shown over it. `replay_saved`: it is among the saved ones already.
+    struct Below {
+        bool close = false;
+        std::string note;
+    };
+    std::shared_ptr<const race::ReplayFile> replay;
+    bool replay_saved = false;
+    std::function<Below()> below;
+    std::function<void()> on_replay_saved;
 };
 std::unique_ptr<Screen> make_race_screen(App& app, const RaceStart& start);
+// Writes a replay among the saved ones (the data folder's replays/), named by its course and the time; its path, "" when it
+// could not be written.
+std::string save_replay_file(App& app, const race::ReplayFile& file);
 // Deterministic replay benchmark (--benchmark): plays a host GT4RRPL2 replay forward with locked input.
 std::unique_ptr<Screen> make_benchmark_race_screen(App& app, BenchmarkSession* benchmark);
 // Replacement-shell resume: builds a fresh RaceScreen from a parsed GT4SUSP1 checkpoint, installs state paused at

@@ -309,6 +309,13 @@ moment during the race is eased in (the race at most 5 % fast or slow).
 `GT4R_NET_DEBUG=1` logs where every car is by the race's clock, twice a second: the logs of two
 machines compare.
 
+### The replay
+
+Each machine keeps the race as it showed it, sends nothing for it and waits for nothing
+(`race/shown_race.*`, docs/formats/race_flow.md "Saved replays"). It is given to the lobby as the race is left. Watched from
+there it is a screen over the lobby, which goes on under it (`RaceStart::below`): when a race loads for us the lobby leaves
+it waiting (`Lobby::race_waiting`), closes the replay, and takes the race on its next frame.
+
 ### Tests
 
 `tests/net_machines.h` (machines in one process, states with delay, jitter and loss):
@@ -491,7 +498,7 @@ IPv6 socket is refused and the next one tried).
 ### The relay server
 
 The shared engine's (`Session::host_via`, `join_code`, its `docs/dev/ONLINE.md` "Server"), named in `config.ini` `[online]
-server`. For SpecII Revisited the default is `gtmods.site` (`online_server`), so a new copy creates and joins sessions
+server`. For GT4 R-Spec the default is `gtmods.site` (`online_server`), so a new copy creates and joins sessions
 without asking. Existing configs that still contain the shared engine's former default, `gt3r.gameversions.com`, are
 migrated to `gtmods.site`; a player's custom relay is kept. The lobby's first page and Settings can change it to a name
 typed or to none (an empty value), and with none the first thing that needs one asks, offering `gtmods.site` or a name
@@ -503,8 +510,7 @@ The Online Battle start page puts **Browse internet lobbies** directly between *
 code**. Choosing it scans the SpecII public directory on `gtmods.site` (UDP 47632), lists active sessions for the same
 disc, and lets the player join a selected lobby through the relay and code it advertises. Hosts publish their name, track,
 player count, and whether a race is underway. The list can be refreshed and paged; LAN discoveries remain on the start
-page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively). A listed race whose host lets
-people watch is watched instead of joined: `docs/specs/spectate.md`.
+page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively).
 
 ### Versions and updates
 
@@ -531,8 +537,8 @@ game** it announces:
   check counts them as their x.y.z, and older than that release: the notice shows once the relay's latest is x.y.z or
   newer. Nightly builds are the next patch version ([BUILDING.md](../BUILDING.md) "Nightly builds"), so the relay's latest,
   always a release, tells their players when that release is out and never tells a release's players about a nightly.
-- **The dialog**, drawn by the app over any screen, as the engine's: *Update available* ("GT4 SpecII Revisited x.y.z is
-  available. You have a.b.c.") or *Update required to play online* ("Online play needs GT4 SpecII Revisited x.y.z or newer. You
+- **The dialog**, drawn by the app over any screen, as the engine's: *Update available* ("GT4 R-Spec x.y.z is
+  available. You have a.b.c.") or *Update required to play online* ("Online play needs GT4 R-Spec x.y.z or newer. You
   have a.b.c. Offline play is not affected."); *Download update* (this platform's package: `gt4r-specii-windows-x64.zip`,
   `gt4r-specii-linux-x86_64.tar.gz` or `gt4r-specii-android.apk` in place of the page's `{asset}`), *Later*, *Release notes*. At
   startup it shows once per release over the home screen or the game's title (Arcade's `TopRoot`); Later remembers the
