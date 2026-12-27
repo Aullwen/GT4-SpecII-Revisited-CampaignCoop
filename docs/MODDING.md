@@ -16,6 +16,7 @@ different is how *this* game reads it.
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
+| The parts a mod car comes with, and the parts its owner can buy | `cars/` | [`[parts]`](#parts-the-parts-a-car-comes-with-and-can-buy) |
 | Liveries and paint colors | `liveries/` | [Liveries](#liveries) |
 | New makers and dealers | `makers/` | [Mod makers](#mod-makers) |
 | New wheels at GT Auto | `wheels/` | [Mod wheels](#mod-wheels) |
@@ -239,6 +240,9 @@ power_ps = 280
 
 Find donor labels with `gt4tool db <disc> cars`, or `gt4tool cardb <disc> list`.
 
+To choose the parts the car is sold with and what the tune shop sells for it, add a
+[`[parts]`](#parts-the-parts-a-car-comes-with-and-can-buy) section.
+
 ### [car]
 
 | Key | Values | What it does |
@@ -313,6 +317,34 @@ tbk_3 = 12500                          ; credits, optional
 | `not_sold` | parts taken out of that list |
 | `donor` | where a part named above comes from when the car's own donor has none |
 | `[parts.prices]` | a part's own price: up to 65535 (`nat_*` and `tbk_*` up to 99999999) |
+
+Some common cases, each a whole `[parts]` section:
+
+```ini
+; A finished race car: sold with these parts, and the tune shop has none to sell for it
+[parts]
+stock = muf_racing, bkt_racing, sus_racing, tir_r3
+shop = none
+donor = rx8_03          ; brings the parts the car's own donor lacks
+```
+
+```ini
+; Everything the donor can buy, plus the NA tunes, turbo kits and supercharger that it or the RX-8 has
+[parts]
+shop = all, nat_*, tbk_*, spc_on
+donor = rx8_03
+```
+
+```ini
+; Everything the donor can buy, except turbo kits and the supercharger
+[parts]
+not_sold = tbk_*, spc_on
+```
+
+`gt4tool modcar <disc> <mod folder>` lists what the car comes with and what the shop sells, so you can check the section
+without starting the game.
+
+The names to use, by the tune shop's pages:
 
 | Shop page | Parts |
 |---|---|
