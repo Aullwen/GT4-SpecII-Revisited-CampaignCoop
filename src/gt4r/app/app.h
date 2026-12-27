@@ -15,6 +15,7 @@
 #include "gt4r/audio/your_music.h"
 #include "gt4r/disc/disc.h"
 #include "gt4r/formats/db/specdb.h"
+#include "gt4r/menu/course_art.h"
 #include "gt4r/race/course_ahead.h"
 #include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/run_mode.h"
@@ -314,6 +315,8 @@ public:
     // The open disc's car database, read on first use; null when the disc has none (Prologue's is
     // read in Gran Turismo 4's layout: formats/db/specdb_prologue.h).
     db::SpecDb* db();
+    // The mod courses' pictures (menu/course_art.h); null without a database.
+    menu::CourseArt* course_art();
     gt3r::InputManager& input() { return *input_; }
     // A race calls this on each frame a player drives (not paused, not a replay): with mouse steering on (ours, the engine's
     // [playerN] mouse_steering), the arrow stays in view and in the window (idle_cursor).
@@ -483,6 +486,7 @@ private:
     std::unique_ptr<gt3r::Vfs> vfs_;
     race::CourseAhead course_ahead_; // (reads vfs_, builds for gpu_: forgotten before either goes or changes)
     std::unique_ptr<db::SpecDb> db_;
+    std::unique_ptr<menu::CourseArt> course_art_; // (over db_: gone with it)
     std::unique_ptr<audio::AppSound> sound_; // (after audio_ and vfs_: gone before them)
     audio::YourMusic music_;                 // (its measuring reads vfs_: stopped before a disc goes)
     bool music_access_ = true;

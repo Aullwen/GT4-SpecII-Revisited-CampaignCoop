@@ -297,9 +297,9 @@ are that kit's. Choose it before the color. Arcade lists the kits as cars, as be
 
 **Mod courses** are a course file in a mod's `files/crs/<label>` (and its computer drivers' `crs/<label>.ad`) with a
 text file `courses/<label>.ini`: `[course]` with `name` (shown in the lists; the label without it) and `cars` (the most
-cars on it, the player's included, 1 to 6; 6 without it). The Quick race lists them after the disc's courses, in Arcade's
-Single Race and in a custom race's courses. A label the disc has is left out. The disc's own menus, Gran Turismo mode and
-mod events do not offer them.
+cars on it, the player's included, 1 to 6; 6 without it). They are on Arcade's course pages and in Gran Turismo mode's course
+halls beside the disc's, and after them in the Quick race, the Event creator and the online lobby. A course can bring its own
+photo, logo and map ([MODDING.md](MODDING.md#a-courses-pictures)); the game makes what it lacks. A label the disc has is left out.
 
 **Mod events** are `events/<name>.ini` files in a mod, in GT3 Revisited's format (its modding guide's "Adding events"). A
 series joins the end of the Gran Turismo mode list selected by `[event] league`: `beginner` (default), `professional`
@@ -589,8 +589,7 @@ The button then reads *Remove wheels from shop* and takes them out again (a car 
 **Mod courses** are text files, `mods/<name>/courses/<label>.ini` (GT3 Revisited's keys, its MODDING.md "Course recipes";
 the label: a-z, 0-9 and _, not a course of the disc). Each is a recipe: the course it starts from, parts of other courses
 put in, and the road's conditions; the game makes the course's files (`crs/<label>` and its drivers' file
-`crs/<label>.ad`) from the disc when a race reads them. Quick race lists the mods' courses after the disc's, under Arcade's
-Single Race.
+`crs/<label>.ad`) from the disc when a race reads them.
 
 ```ini
 [course]
@@ -673,7 +672,8 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    before that. *Host by address* opens a lobby on the local network (UDP port 47634, or one of the next three); *Join by
    address* takes the host's address. Lobbies found on the local network are listed below the relay server: Cross joins one.
 2. The lobby: the grid of players with their cars, whether they are ready and their round trip; the race rules; your car;
-   and the session. The host chooses the course (every course of the disc, whatever your saved game has open), the laps,
+   and the session. The host chooses the course (every course of the disc, whatever your saved game has open, and the host's
+   mod courses), the laps,
    above which round trip two cars drive through each other, tire wear, the boost for the cars behind, the car rules (a
    power limit, garage cars or not, and every car or each player's favorites alone) and the allowed tires: any of the tire
    kinds, or one alone for everybody. Everyone else sees them.
@@ -683,7 +683,9 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    not allow, its tires included, is marked, and you cannot ready up with it. On a dirt or snow course every car races on
    dirt or snow tires.
 4. Each guest readies up; the host's *Start race* begins once everyone is ready and every car races on every copy (a car
-   another copy's disc builds differently is named). *Remove a player* is the host's.
+   another copy's disc builds differently is named). A mod course under 32 MB is sent
+   to the players who lack it while the lobby waits; a larger one must be installed by everyone beforehand, and the lobby says
+   who lacks it. *Remove a player* is the host's.
 5. The race goes on for nobody's pause: Start opens the game's dialog box over it, to race on or leave. The names stand over the cars, the map has the
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
 6. After the results everyone is back in the lobby for another race.

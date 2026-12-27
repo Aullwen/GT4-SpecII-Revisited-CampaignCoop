@@ -21,6 +21,7 @@
 #include "base/config.h"
 #include "base/log.h"
 #include "gt4r/audio/app_sound.h"
+#include "gt4r/menu/course_art.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/game_network.h"
 #include "gt4r/menu/runtime.h"
@@ -232,13 +233,14 @@ private:
             editor.start(menu::GameState{});
             for (const menu::SaveEditor::Course& c : editor.courses())
                 // (ss_*: Photo Travel's locations, scenery for photos with no race line: not online courses)
-                if (c.label.rfind("ss_", 0) != 0 && seen.insert(c.label).second && vfs->exists("crs/" + c.label))
+                // (Valencia: below, under the name players know it by here)
+                if (c.label.rfind("ss_", 0) != 0 && c.label != menu::kLeftOutCourse && seen.insert(c.label).second && vfs->exists("crs/" + c.label))
                     courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
         } catch (const std::exception& e) {
             LOG_WARN("Online: the courses: %s", e.what());
         }
-        // Courses with a course file that the disc's lists leave out: Valencia (Tourist Trophy's
-        // course; Spec II's arcade list has it commented out). The course travels by label, so a
+        // Courses with a course file that the disc's own hall lists leave out: Valencia (Tourist Trophy's
+        // course; menu/mod_course_lists.cpp adds it to them). The course travels by label, so a
         // build without this line still races it when the host picks it.
         // Placed after the course it follows in Spec II's own list (course_define.ad: sarthe, sarthe_old,
         // tt_valencia), else last; named so a search or the A-Z sort finds it under V.
@@ -246,13 +248,15 @@ private:
             const char *label, *name, *after;
         };
         static constexpr Extra kExtraCourses[] = {
-            {"tt_valencia", "Valencia (Ricardo Tormo)", "sarthe_old"},
+            {menu::kLeftOutCourse, "Valencia (Ricardo Tormo)", "sarthe_old"},
         };
         for (const Extra& x : kExtraCourses) {
             if (!seen.insert(x.label).second || !app.vfs() || !app.vfs()->exists(std::string("crs/") + x.label)) continue;
             auto at = std::find_if(courses.begin(), courses.end(), [&](const gt3r::LobbyCourse& c) { return c.label == x.after; });
             courses.insert(at == courses.end() ? at : at + 1, {x.label, x.name});
         }
+        // The mods' courses last: every player of the lobby needs the same one (net::Lobby::course_problem).
+        add_mod_courses(courses);
         int photos = 0;
         for (const gt3r::LobbyCourse& c : courses) photos += track_.has_photo_file(app, c.label);
         LOG_INFO("Online: %zu courses, %d with a course photo on the disc", courses.size(), photos);
@@ -291,6 +295,16 @@ private:
         }
         set_courses(std::move(courses));
     }
+
+    // The mods' courses not in the list yet, at its end (the places before keep their numbers).
+    void add_mod_courses(std::vector<gt3r::LobbyCourse>& courses) {
+        courses_mods_ = app_.mods_generation();
+        for (const db::SpecDb::ModCourse& c : app_.db()->mod_courses())
+            if (c.loaded() && c.cars >= 2 && app_.vfs()->exists("crs/" + c.label) &&
+                std::none_of(courses.begin(), courses.end(), [&](const gt3r::LobbyCourse& have) { return have.label == c.label; }))
+                courses.push_back({c.label, can_show(c.name) && !c.name.empty() ? c.name : c.label});
+    }
+    u32 courses_mods_ = 0;
 
     // ---- The lobby's side (app/online_lobby.h).
 
@@ -365,6 +379,7 @@ private:
         net::Lobby& l = net::lobby();
         if (!replay_open_ && watch_frame()) return; // (a race asked to be watched waits for a replay's end)
         l.poll(); // (its events come to session_event through Lobby::observe)
+        if (courses_mods_ != app_.mods_generation() && app_.db() && app_.vfs()) add_mod_courses(courses_); // (a course came from the host)
         if (l.closed()) {
             l.end();
             return;
@@ -730,7 +745,7 @@ private:
             const std::array<u8, 3>& c = (*paints)[m.choice->paint].rgb;
             out.rgb = u32(c[0]) | u32(c[1]) << 8 | u32(c[2]) << 16;
         }
-        out.blocked = !l.car_problem(i).empty();
+        out.blocked = !l.car_problem(i).empty() || !l.course_problem(i).empty();
         return out;
     }
 
@@ -763,6 +778,8 @@ private:
         for (int i = 0; i < l.count(); ++i)
             if (const std::string why = l.car_problem(i); !why.empty())
                 return (i == l.my_index() ? std::string("Your car") : l.name(i) + "'s car") + ": " + why;
+        for (int i = 0; i < l.count(); ++i)
+            if (const std::string why = l.course_problem(i); !why.empty()) return l.name(i) + ": " + why;
         return l.cpu_problem();
     }
     std::string ready_problem() const override {
@@ -774,8 +791,13 @@ private:
         if (std::string why = l.patch_problem(choice_.label); !why.empty()) return why;
         return l.check_car ? l.check_car(with_digest(), l.host_member().limits) : std::string();
     }
+    static std::string sentence(std::string s) {
+        if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = char(s[0] - 'a' + 'A');
+        return s;
+    }
     std::string remote_problem() const override {
         net::Lobby& l = net::lobby();
+        if (const std::string why = l.course_problem(l.my_index()); !why.empty()) return sentence(why);
         for (int i = 0; i < l.count(); ++i)
             if (i != l.my_index())
                 if (const std::string why = l.car_problem(i); !why.empty()) return l.name(i) + "'s car: " + why;
@@ -1228,7 +1250,9 @@ private:
         if (!card.disc.empty() && card.disc != l.disc_id) return watch_failed("That race is on another disc of the game."), false;
         gt3r::Vfs* vfs = app_.vfs();
         const std::string forward = card.course.rfind("r_", 0) == 0 ? card.course.substr(2) : card.course.front() == '_' ? card.course.substr(1) : card.course;
-        if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed("This disc does not have the race's course."), false;
+        if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed(card.course_digest.empty() ? "This disc does not have the race's course." : "The race is on a mod course that is not installed here."), false;
+        if (!card.course_digest.empty() && online_course_id(app_, card.course).digest != card.course_digest)
+            return watch_failed("The race is on another version of the mod course installed here."), false;
         if (!watch_cars_here(card)) return false;
         if (watched_round_ == card.round) return false; // (left already, or just seen)
         watched_round_ = card.round;
@@ -1999,6 +2023,8 @@ private:
     std::string course_name(const std::string& label) const {
         for (const gt3r::LobbyCourse& c : courses_)
             if (c.label == label || c.label == "_" + label || "_" + c.label == label) return c.name;
+        // (a mod course this machine lacks: by the name the host gave it)
+        if (const net::Member& h = net::lobby().host_member(); h.course == label && !h.course_name.empty()) return h.course_name;
         return label;
     }
     void update_view_track(MenuInput& m) {
@@ -2718,7 +2744,7 @@ private:
             const std::string warned = host ? warnings_of(ns, p.id) : "";
             r.warn = car.blocked || !warned.empty();
             if (car.blocked)
-                if (const int i = index_of(p.id); i >= 0) r.note = "Its car cannot race here: " + l.car_problem(i);
+                if (const int i = index_of(p.id); i >= 0) r.note = l.course_problem(i).empty() ? "Its car cannot race here: " + l.car_problem(i) : sentence(l.course_problem(i));
             if (!warned.empty()) r.note = warned;
             if (!me)
                 if (const rv::Link link = ns.link(p.id); link.known) {
@@ -2789,6 +2815,10 @@ private:
         v.list("quick", {std::move(quick)});
 
         const std::string wait = rv::relay_wait_text(ns.relay_wait());
+        // The host: whose copy lacks the mod course, or is getting it.
+        std::string lacking;
+        for (int i = 1; host && i < l.count() && lacking.empty(); ++i)
+            if (const std::string why = l.course_problem(i); !why.empty()) lacking = l.name(i) + ": " + why;
         n["host"] = host, n["ready"] = my_ready();
         t["ready_label"] = my_ready() ? "Ready!" : "Ready";
         t["ready_tip"] = my_ready() ? "Not ready after all." : "Say you are ready to race.   Start does it from anywhere here.";
@@ -2796,7 +2826,7 @@ private:
         t["start_label"] = wait.empty() ? "Start" : "Cancel";
         t["start_tip"] = !wait.empty() ? wait + ": it starts by itself." : everyone_ready() ? "Everyone is ready: start the race." : "Waiting for players.";
         t["note"] = !ns.joined() ? "Connecting..." : !not_here.empty() ? not_here : !problem.empty() ? "Your car: " + problem
-                    : !wait.empty() ? wait : host ? (everyone_ready() ? "Everyone is ready" : "Waiting for players") : my_ready() ? "Waiting for the host to start" : "";
+                    : !lacking.empty() ? lacking : !wait.empty() ? wait : host ? (everyone_ready() ? "Everyone is ready" : "Waiting for players") : my_ready() ? "Waiting for the host to start" : "";
     }
 
     void face_rules(menu::LobbyView& v) {

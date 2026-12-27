@@ -11,11 +11,14 @@
 // relay server; `paint`, `tire`, `mt=1`, `races=2` more; `port`). The race itself reads GT4R_RACE as Drive does.
 
 #include "gt4r/app/online.h"
+#include "gt4r/net/mod_course_id.h"
+#include "gt4r/net/mod_course_package.h"
 #include "gt4r/net/version_check.h"
 
 #include "base/config.h"
 #include "base/file.h"
 #include "base/log.h"
+#include "base/sha256.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/runtime.h"
 #include "gt4r/net/identity.h"
@@ -28,6 +31,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
+#include <map>
 #include <set>
 
 namespace gt4r {
@@ -73,6 +78,34 @@ bool host_lan(Session& s, int port, const std::string& name, std::string* error)
 
 } // namespace
 
+net::Lobby::CourseId online_course_id(App& app, const std::string& label, bool to_send) {
+    static std::map<std::string, net::Lobby::CourseId> kept; // (a course of ten megabytes, asked for every frame)
+    static const db::SpecDb* of = nullptr;
+    static u32 mods = 0;
+    db::SpecDb* sdb = app.db();
+    if (!sdb || label.empty()) return {};
+    if (of != sdb || mods != app.mods_generation()) kept.clear(), of = sdb, mods = app.mods_generation();
+    const std::string key = label + (to_send ? " sent" : "");
+    if (const auto it = kept.find(key); it != kept.end()) return it->second;
+    if (to_send) // (one package kept, up to 32 MB: the course chosen now)
+        for (auto it = kept.begin(); it != kept.end();) it = it->second.data ? kept.erase(it) : std::next(it);
+    net::Lobby::CourseId id;
+    if (to_send && !(id = online_course_id(app, label, false)).digest.empty()) {
+        std::string why;
+        if (std::optional<Bytes> blob = net::build_course_package(*sdb, label, id.size, &why)) {
+            id.package = gt3r::sha256_hex(*blob), id.data = std::make_shared<const Bytes>(std::move(*blob));
+            LOG_INFO("Online: mod course %s: %u KB, sent as %zu KB (package %s)", label.c_str(), id.size / 1024, id.data->size() / 1024, id.package.c_str());
+        } else LOG_WARN("Online: mod course %s is not sent: %s", label.c_str(), why.c_str());
+        return kept[key] = id;
+    }
+    if (const db::SpecDb::ModCourse* c = sdb->mod_course(label)) {
+        gt3r::Vfs* vfs = app.vfs();
+        id.digest = net::mod_course_digest(*sdb, [vfs](const std::string& path) { return vfs->read(path); }, label), id.name = c->name;
+        LOG_INFO("Online: mod course %s (%s): %s", label.c_str(), c->mod.c_str(), id.digest.empty() ? "not read" : id.digest.c_str());
+    }
+    return kept[key] = id;
+}
+
 bool online_setup(App& app) {
     if (!app.disc() || !app.db() || !app.vfs()) return false;
     const std::optional<rv::OnlineDisc> disc = net::online_disc(app.disc()->info());
@@ -113,6 +146,7 @@ bool online_setup(App& app) {
     l.power_of = [b](const net::CarChoice& c) { return b->power_ps(c); };
     l.weight_of = [b](const net::CarChoice& c) { return b->weight(c); };
     l.top_speed_of = [b](const net::CarChoice& c) { return b->top_speed(c); };
+    online_mod_courses(app, l);
     online_mod_cars(app, l);
     return true;
 }

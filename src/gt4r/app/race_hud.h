@@ -195,6 +195,7 @@ public:
     void draw_monitor_tires(float x0, float y0, float opacity, const HudState& s);
     // The course's logo (piece/crs_logo/<course>.img, a Tex1 picture) for the replays' opening.
     void set_course_logo(ByteSpan tex1);
+    void set_course_logo(const gt3r::Tex1::Image& picture); // (a mod course's: menu/course_art.h)
     // The 640 x 480 canvas on the screen.
     // (`edge` -1: the canvas of the parts at the top, 1 of those at the bottom, which a picture narrower than 4:3 moves out to its
     // edges; 0 the middle's)

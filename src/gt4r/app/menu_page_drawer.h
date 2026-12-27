@@ -423,6 +423,8 @@ private:
     // A picture of the page's packs; a mod car's stands in by its body car's, a mod maker's is its own (mod_car_pictures.h).
     const gt3r::Tex1::Image* pack_image(const std::string& path) {
         const gt3r::Tex1::Image* img = project_->image(page_, path);
+        if (!img)
+            if (const gt3r::Tex1::Image* course = course_image(path)) return course;
         if (img || (path.find("piece/car_") == std::string::npos && path.find("piece/tune") == std::string::npos &&
                     path.find("piece/wheel_mini/") == std::string::npos && path.find("gtauto/logo/") == std::string::npos &&
                     path.find("gtmode/event/ticket/") == std::string::npos))
@@ -443,6 +445,13 @@ private:
             slot = std::make_unique<gt3r::Tex1::Image>(std::move(*own));
         else if (path.find("piece/wheel_mini/") != std::string::npos) slot = drawn_wheel_tile(path);
         return slot.get();
+    }
+    // A mod course's logo, photo, map or thumbnail (menu/course_art.h); null for any other path.
+    const gt3r::Tex1::Image* course_image(const std::string& path) {
+        if (!menu::course_picture_path(path)) return nullptr;
+        if (const auto it = course_images_.find(path); it != course_images_.end()) return it->second.get();
+        menu::CourseArt* art = app_->course_art();
+        return (course_images_[path] = art ? art->picture(path) : nullptr).get();
     }
     // A wheel's tile the disc and its mod lack (a car model's stock rim: formats/db/mod_wheels.h): drawn from the face texture of
     // its showroom rim (wheel/menu/<label>, an MDLS set's first texture; app/wheel_icon.h). None for a glTF rim.
@@ -494,6 +503,8 @@ private:
                     }
                 }
             }
+            if (!data)
+                if (const gt3r::Tex1::Image* course = course_image(name)) return course;
             if (!data) // a mod car's (mod_car_pictures.h)
                 if (std::optional<gt3r::Tex1::Image> own = mod_car_picture(*app_, name, [this](const std::string& disc) -> std::optional<gt3r::Tex1::Image> {
                         const gt3r::Tex1::Image* i = disk_image(disc);
@@ -1322,6 +1333,7 @@ private:
         float from = 0;
     };
     std::map<const LiveWidget*, Clock> clocks_;
+    std::map<std::string, std::shared_ptr<const gt3r::Tex1::Image>> course_images_; // (course_image: by path)
     std::map<std::string, std::unique_ptr<gt3r::Tex1::Image>> disk_images_;
     std::unordered_map<const gt3r::Tex1::Image*, menu::PicturePlace> disk_places_; // of the texture packs' among them
     std::set<std::string> tried_;
