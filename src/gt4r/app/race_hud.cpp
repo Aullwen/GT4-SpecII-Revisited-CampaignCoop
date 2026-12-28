@@ -10,8 +10,10 @@
 
 #include "base/log.h"
 #include "disc/core_image.h"
+#include "formats/png_reader.h"
 #include "formats/gs_memory.h"
 #include "formats/text/text_layout.h"
+#include "vfs/vfs.h"
 #include "gt4r/menu/font.h"
 #include "gt4r/menu/image_pack.h"
 #include "gt4r/menu/text_table.h"
@@ -23,6 +25,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <tuple>
 
 namespace gt4r {
 
@@ -623,6 +626,330 @@ struct RaceHud::Impl {
         gt7_signs(s, 400, 472);
         draw_odometer(s, 206, 452); // (in the speedometer's open part)
     }
+    // ---- A mod's HUD (race/mod_hud.h; docs/MODDING.md "Mod HUDs") ----
+    std::string mod_id;
+    u32 mod_generation = 0;
+    race::HudLayout mod_layout;
+    std::map<std::string, Picture> mod_pictures; // by their paths in the HUD's folder
+    void drop_mod_hud() {
+        for (auto& [name, p] : mod_pictures)
+            if (p.texture) SDL_DestroyTexture(p.texture);
+        mod_pictures.clear(), mod_layout = {}, mod_id.clear();
+    }
+    static SDL_FColor mod_color(const race::HudColor& c, float opacity) {
+        return {float(c.r) / 255, float(c.g) / 255, float(c.b) / 255, std::clamp(float(c.a) / 255 * opacity, 0.0f, 1.0f)};
+    }
+    static u32 mod_text_color(const race::HudColor& c) { return u32(c.r) | u32(c.g) << 8 | u32(c.b) << 16 | u32((c.a * 128 + 127) / 255) << 24; }
+    static SDL_FColor mix(const SDL_FColor& a, const SDL_FColor& b, float t) {
+        return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
+    }
+    // Four corners of the canvas (in turn round it), with a texture's part `src` (0 .. 1) when there is one.
+    void mod_quad(const SDL_FPoint (&at)[4], const SDL_FColor (&color)[4], SDL_Texture* texture = nullptr, const SDL_FRect& src = {0, 0, 1, 1}) {
+        SDL_Vertex v[4]{};
+        const SDL_FPoint uv[4] = {{src.x, src.y}, {src.x + src.w, src.y}, {src.x + src.w, src.y + src.h}, {src.x, src.y + src.h}};
+        for (int i = 0; i < 4; ++i) v[i].position = to_ui(at[i].x, at[i].y), v[i].color = color[i], v[i].tex_coord = uv[i];
+        static constexpr int kOrder[6] = {0, 1, 2, 0, 2, 3};
+        SDL_RenderGeometry(r, texture, v, 4, kOrder, 6);
+    }
+    void mod_box(const DisplayRect& b, const SDL_FColor& c, SDL_Texture* texture = nullptr, const SDL_FRect& src = {0, 0, 1, 1}) {
+        mod_quad({{b.x, b.y}, {b.x + b.w, b.y}, {b.x + b.w, b.y + b.h}, {b.x, b.y + b.h}}, {c, c, c, c}, texture, src);
+    }
+    static SDL_FPoint mod_direction(float degrees) { return {std::sin(degrees * kPi / 180), -std::cos(degrees * kPi / 180)}; } // (0: up)
+    // A ring's part from `a` to `b` of its way (0 .. 1).
+    void mod_ring(const race::HudPart& p, float cx, float a, float b, const SDL_FColor& c) {
+        if (b <= a || c.a <= 0) return;
+        const float sweep = p.to - p.from;
+        const int n = std::clamp(int(std::ceil(std::fabs(sweep) * (b - a) / 4)), 1, 180);
+        const float inner = std::max(0.0f, p.radius - p.thickness);
+        std::vector<SDL_Vertex> v;
+        v.reserve(size_t(n) * 6);
+        const auto corner = [&](const SDL_FPoint& d, float at) {
+            SDL_Vertex q{};
+            q.position = to_ui(cx + d.x * at, p.y + d.y * at), q.color = c;
+            return q;
+        };
+        for (int i = 0; i < n; ++i) {
+            const SDL_FPoint d0 = mod_direction(p.from + sweep * (a + (b - a) * float(i) / float(n)));
+            const SDL_FPoint d1 = mod_direction(p.from + sweep * (a + (b - a) * float(i + 1) / float(n)));
+            const SDL_Vertex q[4] = {corner(d0, inner), corner(d0, p.radius), corner(d1, p.radius), corner(d1, inner)};
+            v.insert(v.end(), {q[0], q[1], q[2], q[0], q[2], q[3]});
+        }
+        triangles(v);
+    }
+    FontSpec mod_font(const std::string& name, float size) {
+        if (name == "title") return font("hb_24", size, 1);
+        if (name == "times") return font("hn_20R", size);
+        if (name == "digits") return font("FC_26", size);
+        if (name == "big_digits") return font("FC_48", size);
+        if (name == "meter") return font("GT4meter", size, 1);
+        return font("hm_16", size, 1);
+    }
+    // A line no wider than `room` (0: as wide as it is).
+    void mod_line(const FontSpec& f, float x, float y, int flags, const race::HudColor& c, float opacity, const std::string& s, float room, float shadow = 0) {
+        const float w = room > 0 ? text_width(f, s) : 0;
+        draw_text(f, x, y, flags, mod_text_color(c), opacity, s, w > room ? room / w : 1, shadow);
+    }
+    race::HudValues mod_values(const HudState& s) const {
+        using V = race::HudValue;
+        race::HudValues v{};
+        const auto set = [&](V at, float value) { v[size_t(at)] = std::isfinite(value) ? value : 0; };
+        const float unit = mph ? 2.2369363f : 3.6f;
+        const int steps = std::clamp(int(s.top_speed * 1.1f / 22.2222f) + 1, 2, 4); // (as the driver's panel picks its face)
+        const race::DialFace* speed_face = race::pick_face(speed_faces, float(steps) * (mph ? 50.0f : 80.0f));
+        const race::DialFace* rev_face = race::pick_face(rev_faces, s.rev_dial);
+        set(V::Speed, std::fabs(s.speed) * unit), set(V::SpeedMax, speed_face ? speed_face->max : s.top_speed * 1.1f * unit);
+        set(V::Rpm, s.rpm), set(V::RedLine, s.red_line), set(V::RpmMax, rev_face ? rev_face->max : s.rev_dial);
+        set(V::Revs, race::rev_bar_fraction(s.rpm, s.red_line));
+        set(V::Gear, float(s.gear)), set(V::SuggestedGear, s.suggested_gear > 0 && s.suggested_gear != s.gear ? float(s.suggested_gear) : 0);
+        set(V::Throttle, s.throttle), set(V::Brake, s.brake), set(V::Clutch, s.clutch), set(V::Steering, s.steering.value_or(0));
+        set(V::SideForce, s.lateral_g), set(V::Boost, s.boost), set(V::Fuel, s.fuel), set(V::Nitrous, s.nitrous.value_or(0));
+        set(V::Place, float(s.place)), set(V::Cars, float(s.field_size)), set(V::Lap, float(s.lap)), set(V::Laps, float(s.laps));
+        set(V::Turbo, s.turbo), set(V::HasNitrous, s.nitrous.has_value()), set(V::HasFuel, s.fuel_on), set(V::HasTires, s.tires_on);
+        set(V::HasClutch, s.clutch_shown), set(V::ShiftLamp, s.shift_lamp);
+        set(V::Asm, s.signs[0] > 0), set(V::BrakeSign, s.signs[1] > 0), set(V::OilSign, s.signs[2] > 0);
+        set(V::Driver, s.driver_view), set(V::Chase, !s.driver_view), set(V::Touch, !s.touch_controls.empty()), set(V::Mph, mph);
+        set(V::Online, !s.letters.empty()), set(V::LongRace, s.total_display), set(V::Leader, s.place == 1);
+        return v;
+    }
+    // A text's words now; empty when one of them has nothing to say (no car ahead, a gap not known): the text is not drawn.
+    std::string mod_words(const HudState& s, const race::HudValues& v, const race::HudPart& p) const {
+        using W = race::HudWord;
+        const auto whole = [&](race::HudValue at) { return std::to_string(int(std::lround(v[size_t(at)]))); };
+        const HudState::Standing* me = nullptr;
+        for (const auto& st : s.standings)
+            if (st.player) me = &st;
+        const auto other = [&](int by) { // (the car `by` places on)
+            const int at = me ? me->place - 1 + by : -1;
+            return at >= 0 && at < int(s.standings.size()) ? &s.standings[size_t(at)] : nullptr;
+        };
+        const auto seconds = [](s64 ms) {
+            char b[24];
+            std::snprintf(b, sizeof b, "%.3f", double(ms) / 1000);
+            return std::string(b);
+        };
+        const auto gap = [&](const HudState::Standing* o) {
+            return o && o->gap_ms >= 0 && me->gap_ms >= 0 ? seconds(std::abs(o->gap_ms - me->gap_ms)) : std::string();
+        };
+        const auto name = [](const HudState::Standing* o) { return o ? o->name : std::string(); };
+        const auto word = [&](W w) -> std::string {
+            switch (w) {
+            case W::Speed: return whole(race::HudValue::Speed);
+            case W::SpeedUnit: return mph ? "mph" : "km/h";
+            case W::Rpm: return whole(race::HudValue::Rpm);
+            case W::Gear: return gt7_gear(s);
+            case W::SuggestedGear: return v[size_t(race::HudValue::SuggestedGear)] > 0 ? whole(race::HudValue::SuggestedGear) : std::string();
+            case W::Place: return std::to_string(s.place);
+            case W::Cars: return std::to_string(s.field_size);
+            case W::Lap: return std::to_string(std::max(s.lap, 0));
+            case W::Laps: return s.laps > 0 ? std::to_string(s.laps) : std::string();
+            case W::LapTime: return race::format_lap_time(s.lap_ms);
+            case W::BestTime: return race::format_lap_time(s.best_ms);
+            case W::LastTime: return race::format_lap_time(s.last_ms);
+            case W::TotalTime: return race::format_lap_time(s.total_ms);
+            case W::Odometer: return std::to_string(s.odometer_m ? int(race::odometer_figure(*s.odometer_m, mph)) : int(s.trip_m / (mph ? 1609.344f : 1000.0f)));
+            case W::Fuel: return std::to_string(int(std::lround(std::clamp(s.fuel, 0.0f, 1.0f) * 100)));
+            case W::Boost: {
+                char b[16];
+                std::snprintf(b, sizeof b, "%.1f", double(s.boost));
+                return b;
+            }
+            case W::GapLeader: return me && me->gap_ms > 0 ? seconds(me->gap_ms) : std::string();
+            case W::GapAhead: return gap(other(-1));
+            case W::GapBehind: return gap(other(1));
+            case W::NameAhead: return name(other(-1));
+            case W::NameBehind: return name(other(1));
+            case W::Count: break;
+            }
+            return {};
+        };
+        std::string out;
+        for (const race::HudPart::Piece& piece : p.text) {
+            if (!piece.word) {
+                out += piece.words;
+                continue;
+            }
+            const std::string w = word(*piece.word);
+            if (w.empty()) return {};
+            out += w;
+        }
+        return out;
+    }
+    void mod_bar(const race::HudPart& p, const DisplayRect& b, const race::HudValues& v, float o) {
+        using Toward = race::HudPart::Toward;
+        const float lo = p.min.of(v), hi = p.max.of(v), lit = race::hud_share(p.value.of(v), lo, hi);
+        const float red = p.red_from ? race::hud_share(p.red_from->of(v), lo, hi) : 2.0f;
+        const bool across = p.toward == Toward::Right || p.toward == Toward::Left, turned = p.toward == Toward::Left || p.toward == Toward::Up;
+        // The bar's piece from `from` to `to` of its way.
+        const auto piece = [&](float from, float to) {
+            if (turned) std::tie(from, to) = std::pair(1 - to, 1 - from);
+            return across ? DisplayRect{b.x + b.w * from, b.y, b.w * (to - from), b.h} : DisplayRect{b.x, b.y + b.h * from, b.w, b.h * (to - from)};
+        };
+        if (!p.picture.empty()) {
+            const Picture& pic = mod_pictures[p.picture];
+            if (p.back.a) mod_box(b, mod_color(p.back, o), pic.texture);
+            if (!pic.texture || lit <= 0) return;
+            const DisplayRect at = piece(0, lit);
+            return mod_box(at, mod_color(p.color, o), pic.texture, {(at.x - b.x) / b.w, (at.y - b.y) / b.h, at.w / b.w, at.h / b.h});
+        }
+        const SDL_FColor start = mod_color(p.color, o), end = mod_color(p.color_to.value_or(p.color), o), past = mod_color(p.red, o), back = mod_color(p.back, o);
+        if (p.segments > 0) {
+            const float gap = std::min(p.gap / (across ? b.w : b.h), 0.9f / float(p.segments));
+            for (int i = 0; i < p.segments; ++i) {
+                const float from = float(i) / float(p.segments), to = float(i + 1) / float(p.segments);
+                const SDL_FColor& c = from >= lit ? back : from >= red ? past : mix(start, end, p.segments > 1 ? float(i) / float(p.segments - 1) : 0);
+                if (c.a > 0) mod_box(piece(from, to - gap), c);
+            }
+            return;
+        }
+        if (back.a > 0) mod_box(b, back);
+        const auto shaded = [&](float from, float to, SDL_FColor c0, SDL_FColor c1) {
+            if (to <= from) return;
+            const DisplayRect q = piece(from, to);
+            if (turned) std::swap(c0, c1);
+            const SDL_FPoint at[4] = {{q.x, q.y}, {q.x + q.w, q.y}, {q.x + q.w, q.y + q.h}, {q.x, q.y + q.h}};
+            if (across) mod_quad(at, {c0, c1, c1, c0});
+            else mod_quad(at, {c0, c0, c1, c1});
+        };
+        const float plain = std::min(lit, red);
+        shaded(0, plain, start, mix(start, end, plain));
+        shaded(red, lit, past, past);
+    }
+    void mod_needle(const race::HudPart& p, float cx, const race::HudValues& v, float o) {
+        const float angle = p.from + (p.to - p.from) * race::hud_share(p.value.of(v), p.min.of(v), p.max.of(v));
+        const SDL_FPoint up = mod_direction(angle), right{-up.y, up.x};
+        const auto at = [&](float across, float along) { return SDL_FPoint{cx + right.x * across + up.x * along, p.y + right.y * across + up.y * along}; };
+        const SDL_FColor c = mod_color(p.color, o);
+        if (!p.picture.empty()) { // (drawn pointing up, turned about its pivot)
+            const Picture& pic = mod_pictures[p.picture];
+            if (!pic.texture) return;
+            const float w = p.w > 0 ? p.w : pic.w, h = p.h > 0 ? p.h : pic.h, l = -p.pivot_x, t = p.pivot_y;
+            return mod_quad({at(l, t), at(l + w, t), at(l + w, t - h), at(l, t - h)}, {c, c, c, c}, pic.texture);
+        }
+        const float half = p.width / 2;
+        mod_quad({at(-half / 3, p.length), at(half / 3, p.length), at(half, -p.tail), at(-half, -p.tail)}, {c, c, c, c});
+    }
+    void mod_scale(const race::HudPart& p, float cx, const race::HudValues& v, float o) {
+        const float lo = p.min.of(v), hi = p.max.of(v), red = p.red_from ? p.red_from->of(v) : 1e30f;
+        const FontSpec f = mod_font(p.font, p.size);
+        for (const float mark : race::hud_marks(lo, hi, p.step.of(v))) {
+            const SDL_FPoint d = mod_direction(p.from + (p.to - p.from) * race::hud_share(mark, lo, hi)), n{-d.y * 0.6f, d.x * 0.6f};
+            const race::HudColor& color = mark >= red ? p.red : p.color;
+            const SDL_FColor c = mod_color(color, o);
+            const float r0 = p.radius - p.tick, r1 = p.radius;
+            if (p.tick > 0)
+                mod_quad({{cx + d.x * r0 - n.x, p.y + d.y * r0 - n.y}, {cx + d.x * r1 - n.x, p.y + d.y * r1 - n.y}, {cx + d.x * r1 + n.x, p.y + d.y * r1 + n.y}, {cx + d.x * r0 + n.x, p.y + d.y * r0 + n.y}},
+                         {c, c, c, c});
+            if (p.inset <= 0) continue; // (no numbers)
+            char words[16];
+            std::snprintf(words, sizeof words, "%d", int(std::lround(mark / p.divide)));
+            mod_line(f, cx + d.x * (p.radius - p.inset), p.y + d.y * (p.radius - p.inset) + 4 * p.size / 78, kCentered, color, o, words, 0);
+        }
+    }
+    void mod_leaderboard(const race::HudPart& p, float x, float y, const HudState& s) {
+        if (s.standings.size() < 2) return;
+        const float o = s.opacity, h = p.row_height, line = h * 0.75f;
+        const FontSpec names = mod_font(p.font, p.size);
+        const float number = std::min(h * 1.3f, p.w * 0.25f), gap_room = p.w * 0.3f;
+        int last = 0;
+        for (const int place : race::hud_board(int(s.standings.size()), std::clamp(s.place, 1, int(s.standings.size())), p.rows)) {
+            const HudState::Standing& st = s.standings[size_t(place - 1)];
+            if (last && place > last + 1) y += h * 0.3f; // (places left out)
+            last = place;
+            const race::HudColor& words = st.player ? p.own_text : p.text_color;
+            if (const race::HudColor& row = st.player ? p.own_color : p.color; row.a) mod_box({x, y, p.w, h - 1}, mod_color(row, o));
+            mod_line(names, x + number / 2, y + line, kCentered, words, o, std::to_string(place), number - 2);
+            float room = p.w - number - 4;
+            if (st.gap_ms > 0) {
+                char b[24];
+                std::snprintf(b, sizeof b, "+%.3f", double(st.gap_ms) / 1000);
+                mod_line(names, x + p.w - 4, y + line, kEndsAtPen, words, o, b, gap_room);
+                room -= std::min(text_width(names, b), gap_room) + 6;
+            }
+            if (room > 0) mod_line(names, x + number, y + line, 0, words, o, st.name, room);
+            y += h;
+        }
+    }
+    void draw_mod(const HudState& s) {
+        using Kind = race::HudPart::Kind;
+        using Option = race::HudPart::Option;
+        using Side = race::HudPart::Side;
+        using Edge = race::HudPart::Edge;
+        using Align = race::HudPart::Align;
+        const race::HudValues v = mod_values(s);
+        const float o = s.opacity;
+        const bool mirror = s.driver_view || !s.touch_controls.empty(), blinked_out = std::fmod(s.time, 0.5) >= 0.25;
+        for (const race::HudPart& given : mod_layout.parts) {
+            const bool on = given.option == Option::Position ? s.show_position
+                            : given.option == Option::Lap    ? s.show_lap && !s.no_lap
+                            : given.option == Option::Time   ? s.show_time
+                            : given.option == Option::Meter  ? s.show_meter
+                            : given.option == Option::Map    ? s.show_map
+                                                             : true;
+            if (!on || (given.blink && blinked_out) || !given.shown(v)) continue;
+            std::optional<race::HudPart> moved; // (only a part with another place under the mirror is copied)
+            if (mirror && given.y_under_mirror) moved = given, moved->y = *given.y_under_mirror;
+            const race::HudPart& p = moved ? *moved : given;
+            const EdgeScope edge(p.edge == Edge::Top ? -1.0f : p.edge == Edge::Bottom ? 1.0f : p.edge == Edge::Middle ? 0.0f : p.y < 240 ? -1.0f : 1.0f);
+            // The part's box, tied to its side of the screen (and there clear of the touch controls, as the disc's own parts are).
+            const bool round = p.kind == Kind::Needle || p.kind == Kind::Arc || p.kind == Kind::Scale;
+            float w = p.w, h = p.h, left = p.x;
+            if (p.kind == Kind::Picture)
+                if (const Picture& pic = mod_pictures[p.picture]; w <= 0 || h <= 0) w = w > 0 ? w : pic.w, h = h > 0 ? h : pic.h;
+            std::string words;
+            FontSpec f;
+            if (p.kind == Kind::Text) {
+                words = mod_words(s, v, p);
+                if (words.empty()) continue;
+                f = mod_font(p.font, p.size);
+                w = text_width(f, words);
+                if (p.w > 0) w = std::min(w, p.w);
+                left = p.align == Align::Center ? p.x - w / 2 : p.align == Align::Right ? p.x - w : p.x;
+            } else if (round) {
+                const float reach = p.kind == Kind::Needle ? p.length : p.radius;
+                left = p.x - reach, w = h = reach * 2;
+            }
+            const u8 anchor = p.side == Side::Left ? 4 : p.side == Side::Right ? 12 : 0;
+            const DisplayPlace place{0, int(std::floor(left)), int(p.y), std::max(1, int(w)), std::max(1, int(h)), anchor, 0};
+            if (p.kind == Kind::Tires) {
+                draw_tires(s, place);
+                continue;
+            }
+            const float dx = race::place_rect(place, w, h, true).x - float(place.x), x = p.x + dx;
+            switch (p.kind) {
+            case Kind::Box: mod_box({x, p.y, w, h}, mod_color(p.color, o)); break;
+            case Kind::Picture:
+                if (const Picture& pic = mod_pictures[p.picture]; pic.texture) mod_box({x, p.y, w, h}, mod_color(p.color, o), pic.texture);
+                break;
+            case Kind::Text: mod_line(f, x, p.y, p.align == Align::Center ? kCentered : p.align == Align::Right ? kEndsAtPen : 0, p.color, o, words, p.w, p.shadow); break;
+            case Kind::Bar: mod_bar(p, {x, p.y, w, h}, v, o); break;
+            case Kind::Needle: mod_needle(p, x, v, o); break;
+            case Kind::Arc: {
+                const float lo = p.min.of(v), hi = p.max.of(v), lit = race::hud_share(p.value.of(v), lo, hi);
+                const float red = p.red_from ? race::hud_share(p.red_from->of(v), lo, hi) : 2.0f;
+                mod_ring(p, x, lit, 1, mod_color(p.back, o));
+                mod_ring(p, x, 0, std::min(lit, red), mod_color(p.color, o));
+                mod_ring(p, x, red, lit, mod_color(p.red, o));
+                break;
+            }
+            case Kind::Scale: mod_scale(p, x, v, o); break;
+            case Kind::Map: {
+                const DisplayRect box{x, p.y, w, h};
+                draw_map(s, &box);
+                break;
+            }
+            case Kind::Leaderboard: mod_leaderboard(p, x, p.y, s); break;
+            case Kind::Tires: break;
+            }
+        }
+        // The race's own words (the count, FINISH, section times, penalties, the wrong way, refuelling) are the game's in every HUD.
+        {
+            const EdgeScope middle(0);
+            draw_words(s);
+        }
+        draw_refuel(s);
+        const EdgeScope bottom(1);
+        draw_status(s, 320, s.driver_view ? 330.0f : 378.0f);
+    }
 };
 
 RaceHud::RaceHud(App& app, ByteSpan gtcm) : impl_(std::make_unique<Impl>()) {
@@ -711,7 +1038,34 @@ void RaceHud::set_language(App& app, const std::string& language) {
     if (const std::optional<Bytes> t = app.vfs()->read("rtext/race" + language + ".rt2"); t && menu::TextTable::is_table(*t)) m.words.emplace(menu::TextTable::parse(*t));
 }
 
+void RaceHud::use_mod_hud(const race::ModHud* hud, u32 generation) {
+    Impl& m = *impl_;
+    if (hud ? m.mod_id == hud->id && m.mod_generation == generation : m.mod_id.empty()) return;
+    m.drop_mod_hud();
+    if (!hud) return;
+    m.mod_id = hud->id, m.mod_generation = generation, m.mod_layout = hud->layout;
+    for (const race::HudPart& p : m.mod_layout.parts) {
+        if (p.picture.empty() || m.mod_pictures.contains(p.picture)) continue;
+        Impl::Picture& pic = m.mod_pictures[p.picture];
+        try {
+            const std::optional<Bytes> file = gt3r::read_mod_folder_file(hud->folder, p.picture);
+            if (!file) throw FormatError("it is not there");
+            const gt3r::PngImage img = gt3r::decode_png(*file, race::kHudPictureSide, race::kHudPicturePixels);
+            pic.texture = SDL_CreateTexture(m.r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(img.width), int(img.height));
+            if (!pic.texture) throw FormatError(SDL_GetError());
+            SDL_UpdateTexture(pic.texture, nullptr, img.rgba.data(), int(img.width * 4));
+            SDL_SetTextureBlendMode(pic.texture, SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(pic.texture, SDL_SCALEMODE_LINEAR);
+            pic.w = float(img.width), pic.h = float(img.height);
+        } catch (const std::exception& e) {
+            LOG_WARN("HUD %s: picture %s: %s", hud->id.c_str(), p.picture.c_str(), e.what());
+        }
+    }
+    LOG_INFO("Race display: the HUD %s (%zu parts, %zu pictures)", hud->id.c_str(), m.mod_layout.parts.size(), m.mod_pictures.size());
+}
+
 RaceHud::~RaceHud() {
+    impl_->drop_mod_hud();
     for (auto& [name, p] : impl_->pictures)
         if (p.texture) SDL_DestroyTexture(p.texture);
     for (auto& [key, t] : impl_->atlases)
@@ -1822,7 +2176,10 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     // by the display's parts +0x58: the options' word when the replay's display is on, RaceDisplay::vf56 0x3A2040), without
     // the REPLAY sign (its message is set up hidden, 0x39B6D4: ✔ the original's replay in Display shows none).
     const bool gt7 = s.gt7 && !s.bspec && !s.license && !s.replay; // (ours; the halves of two players are drawn above)
-    if (gt7) {
+    const bool mod = s.mod && !impl_->mod_id.empty() && !s.bspec && !s.license && !s.replay; // (a mod's HUD: the whole of it here)
+    if (mod) {
+        impl_->draw_mod(s);
+    } else if (gt7) {
         impl_->draw_gt7_top(s);
     } else {
         impl_->draw_map(s);
@@ -1838,6 +2195,7 @@ void RaceHud::draw(Ui& ui, const HudState& s) {
     if (!s.tooltip.empty() && !s.replay) impl_->draw_tooltip(s.tooltip, s.opacity);
     if (!s.show_meter) return;
     if (s.steering && !s.split) impl_->draw_steering(s);
+    if (mod) return;
     if (s.hybrid) impl_->draw_hybrid_panel(s);
     else if (gt7 && s.driver_view) impl_->draw_gt7_driver(s);
     else if (gt7) impl_->draw_gt7_chase(s);

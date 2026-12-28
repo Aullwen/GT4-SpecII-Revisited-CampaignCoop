@@ -379,7 +379,24 @@ private:
         // ([video] thermal: the frame rate stepped down as the device warms and back up as it cools; app/app_thermal.cpp)
         rows_.choice("Thermal control", {"Automatic", "Off"}, !v.thermal, [set](size_t i) { set([&](auto& n) { n.thermal = i == 0; }); });
 #endif
-        rows_.choice("Race display", {"Original", "Gran Turismo 7 style"}, size_t(v.race_display), [set](size_t i) { set([&](auto& n) { n.race_display = i == 1 ? settings::RaceDisplay::Gt7 : settings::RaceDisplay::Original; }); });
+        {
+            // (the disc's, ours, then the active mods' HUDs: race/mod_hud.h)
+            std::vector<std::string> names{"Original", "Gran Turismo 7 style"}, ids{"", ""};
+            for (const race::ModHud& h : app.mod_huds())
+                if (h.usable()) names.push_back(h.layout.name), ids.push_back(h.id);
+            size_t at = v.race_display == settings::RaceDisplay::Gt7 ? 1 : 0;
+            const bool missing = v.race_display == settings::RaceDisplay::Mod && !app.chosen_mod_hud();
+            if (missing) names.push_back("Original (the chosen mod is off)"), ids.push_back(v.race_display_mod);
+            if (v.race_display == settings::RaceDisplay::Mod)
+                for (size_t i = 2; i < ids.size(); ++i)
+                    if (ids[i] == v.race_display_mod) at = i;
+            rows_.choice("Race display", names, at, [set, ids](size_t i) {
+                set([&](auto& n) {
+                    n.race_display = i == 0 ? settings::RaceDisplay::Original : i == 1 ? settings::RaceDisplay::Gt7 : settings::RaceDisplay::Mod;
+                    n.race_display_mod = i < 2 ? std::string() : ids.at(i);
+                });
+            });
+        }
         rows_.choice("Frame rate counter", {"Hidden", "Shown"}, v.show_fps, [set](size_t i) { set([&](auto& n) { n.show_fps = i == 1; }); });
         rows_.slider("Gamma", v.gamma, gt3r::render::kGammaMin, gt3r::render::kGammaMax, gt3r::render::kGammaStep,
                      [](float g) {
@@ -1267,7 +1284,7 @@ private:
 
     // --- Mods ---
 
-    static std::string contents(const gt3r::ModInfo& m) {
+    static std::string contents(App& app, const gt3r::ModInfo& m) {
         std::string out;
         const auto add = [&out](const std::string& s) { out += (out.empty() ? "" : ", ") + s; };
         if (!m.files.empty()) add(count_text(m.files.size(), "file", "files"));
@@ -1275,6 +1292,8 @@ private:
         if (!m.cars.empty()) add(count_text(m.cars.size(), "car", "cars"));
         if (m.texture_count() != 0) add(count_text(m.texture_count(), "texture", "textures"));
         if (!m.shaders.empty()) add(count_text(m.shaders.size(), "shader pass", "shader passes"));
+        const std::vector<race::ModHud>& huds = app.mod_huds();
+        if (const auto n = std::count_if(huds.begin(), huds.end(), [&](const race::ModHud& h) { return h.mod == m.id; })) add(count_text(size_t(n), "race display", "race displays"));
         return out.empty() ? "nothing this game reads" : out;
     }
 
@@ -1316,7 +1335,7 @@ private:
             for (const gt3r::ModInfo& m : app.vfs()->mods())
                 if (m.id == place.id) {
                     PageRow& r = rows_.choice(m.version.empty() ? m.name : m.name + "  " + m.version, {"Not used", "Used"}, m.enabled, [a, id = m.id](size_t i) { a->set_mod_enabled(id, i == 1); });
-                    r.value = (m.for_disc ? r.value : "For another disc") + "   " + contents(m);
+                    r.value = (m.for_disc ? r.value : "For another disc") + "   " + contents(app, m);
                     r.enabled = true;
                     if (!m.for_disc) r.change = nullptr;
                     r.press = [this, id = m.id] { mod_ = id, message_.clear(), list_row_ = rows_.selected, list_first_ = rows_.scroll.first, rows_.selected = 0, rows_.scroll.first = 0; }, r.press_hint = "open";
@@ -1363,10 +1382,11 @@ private:
         if (at + 1 < all.size()) rows_.action("Move down", "under " + name_of(app, all[at + 1].id), "move", [this, a, all, at] { reorder(*a, all, at, 1); });
         rows_.action("Its folder", m->root, "open it", [this, a, root = m->root] { show(*a, root); });
         rows_.action("Remove", "", "remove it", [this, a, id] { ask_remove(*a, id); });
-        rows_.info("Holds", contents(*m));
+        rows_.info("Holds", contents(app, *m));
         if (!m->author.empty()) rows_.info("By", m->author);
         for (const std::string& line : Ui::wrap(m->description, 560)) rows_.info(line, "");
         mod_shader_errors(app, *m);
+        mod_huds(app, *m);
         mod_makers(app, *m);
         mod_cars(app, *m);
         mod_events(app, *m);
@@ -1419,6 +1439,18 @@ private:
             rows_.info(name, e.loaded() && !e.warnings.empty() ? where + "; " + e.warnings.front() : where);
             if (e.loaded())
                 for (size_t i = 1; i < e.warnings.size() && i < 6; ++i) rows_.info("", e.warnings[i]);
+        }
+    }
+    // A mod's HUDs (race/mod_hud.h): each one's name and what of its file is not drawn.
+    void mod_huds(App& app, const gt3r::ModInfo& m) {
+        if (!m.active()) return;
+        bool any = false;
+        for (const race::ModHud& h : app.mod_huds()) {
+            if (h.mod != m.id) continue;
+            if (!std::exchange(any, true)) rows_.heading("Its race displays");
+            rows_.info(h.layout.name, !h.loaded() ? h.error : h.warnings.empty() ? "choose it in Settings > Display > Race display" : h.warnings.front());
+            if (h.loaded())
+                for (size_t i = 1; i < h.warnings.size() && i < 8; ++i) rows_.info("", h.warnings[i]);
         }
     }
     // A mod's makers (formats/db/mod_makers.h): each one's name, or why it is not in the game.

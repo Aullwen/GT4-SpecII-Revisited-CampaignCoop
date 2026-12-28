@@ -17,6 +17,7 @@
 #include "gt4r/formats/db/specdb.h"
 #include "gt4r/menu/course_art.h"
 #include "gt4r/race/course_ahead.h"
+#include "gt4r/race/mod_hud.h"
 #include "gt4r/race/replay_effects.h"
 #include "gt4r/settings/run_mode.h"
 #include "gt4r/settings/video.h"
@@ -228,6 +229,10 @@ public:
     void apply_mod_shaders();
     // Counts those: the running menus add the mods' cars installed since they last looked (menu::refresh_mod_cars).
     u32 mods_generation() const { return mods_generation_; }
+    // The mods' HUDs (race/mod_hud.h), those that are off or do not load among them; read again after the mods change. The one
+    // [video] race_display names, null when it names none or its mod is off or gone.
+    const std::vector<race::ModHud>& mod_huds();
+    const race::ModHud* chosen_mod_hud();
 
     // What the mouse did since the last frame (UI units), for the page on top.
     const std::vector<gt3r::PointerInput::Action>& pointer() const { return pointer_actions_; }
@@ -503,6 +508,8 @@ private:
     void forget_disc_music();
     bool db_tried_ = false;
     u32 mods_generation_ = 0;
+    std::vector<race::ModHud> mod_huds_;
+    std::optional<u32> mod_huds_read_; // (the generation they were read at)
     std::string left_game_at_;
     gt3r::IniDocument config_;
     gt3r::IniDocument discs_; // the discs remembered, apart from GT4 Revisited's (settings/disc_list.h)

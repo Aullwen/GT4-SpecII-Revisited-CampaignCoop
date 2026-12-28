@@ -594,6 +594,7 @@ std::string App::open_disc(const std::string& path) {
     sound_.reset();
     gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();
+    mod_huds_read_.reset(); // (another disc has its own choice of mods)
     course_art_.reset(), db_.reset(), db_tried_ = false;
     disc_ = std::move(disc);
     disc_->prepare_program(); // (on a thread: the menus and the races read its tables)
@@ -1315,6 +1316,7 @@ void App::shutdown() {
     gt3r::texture_pack::set_pack(nullptr);
     gt3r::ui_font::set_borrowed_font({});
     vfs_.reset();
+    mod_huds_read_.reset(); // (another disc has its own choice of mods)
     disc_.reset();
     if (parting_) SDL_DestroyTexture(parting_), parting_ = nullptr;
     gamma_pass_.reset();

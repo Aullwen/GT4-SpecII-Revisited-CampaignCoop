@@ -15,6 +15,7 @@ different is how *this* game reads it.
 | One mod car's own sounds: engine, exhaust, turbo, blow-off, gear whine, backfire | `cars/` | [`[sounds]`](#sounds-a-cars-own-sounds) |
 | Car sounds, turbo and other race effects for the game's cars | `files/sound/` | [Sound packs](#sound-packs) |
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
+| Race displays (HUDs) | `huds/` | [Mod HUDs](#mod-huds) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
 | The parts a mod car comes with, and the parts its owner can buy | `cars/` | [`[parts]`](#parts-the-parts-a-car-comes-with-and-can-buy) |
@@ -34,7 +35,7 @@ Mods are folders in `mods/` in the game's data folder. **Settings → Mods** lis
 
 - **Install a mod** takes a `.zip` (dropping a `.zip` on the game's window does the same). A `.zip` can hold one mod or
   several. A mod is a folder with a `mod.ini`. A `.zip` without one is still a mod when its top level (or its only top
-  folder) has `files/`, `cars/`, `makers/`, `events/`, `wheels/`, `courses/`, `textures/` or `replacements/`.
+  folder) has `files/`, `cars/`, `makers/`, `events/`, `wheels/`, `courses/`, `huds/`, `textures/` or `replacements/`.
 - A mod already installed under the same name is replaced after asking.
 - Each mod is turned on or off **for each disc**. Where two mods change the same file, the one higher in the list wins:
   **Move up** and **Move down** write its `priority`.
@@ -948,6 +949,112 @@ beside the save, in `<save>.modevents`.
 
 ---
 
+## Mod HUDs
+
+A mod can bring a race display of its own: its layout, its pictures, its colors. Each one is an entry of
+**Settings > Display > Race display**, beside *Original* and *Gran Turismo 7 style*, so a player chooses it; installing the mod
+changes nothing by itself. It is drawn in the races the player drives alone on the screen, single player and online. License
+tests, B-spec, replays and two players on one screen keep the original display. If the mod is switched off or removed, the
+original is back.
+
+A HUD is a text file. Nothing of it runs as a program: it says what goes where, and the game draws it. No disc files are needed.
+
+```
+my-hud/
+  mod.ini
+  huds/
+    my-hud/
+      hud.ini        <- the layout
+      dial.png       <- its pictures, beside it
+```
+
+`huds/my-hud.ini` works too, its pictures then in `huds/`. A mod can hold several. **Start from the example,
+[docs/examples/club-racer-hud](examples/club-racer-hud):** copy the folder into the mods folder, choose *Club Racer* and change
+`hud.ini`. After a change, open the Mods page once: the mods are read again. The mod's own page there lists what could not be read,
+part by part; so does the log.
+
+### The screen
+
+The screen is 640 units across and 480 down, 0,0 its top left corner, whatever the real resolution. On a wide screen the picture
+goes on past 0 and 640; `side = left` or `side = right` moves a part out to that side, and in the lower half keeps it clear of a
+phone's touch controls. Parts are drawn in the file's order, the later ones over the earlier.
+
+### The file
+
+`[hud]` has `name`, `author` and `description`. Every other section is a part: its kind, then a name of your choice
+(`[text speed]`, `[box behind the speed]`). Two parts need two names. A comment starts with `;`.
+
+| Part | What it draws | Needs | Can have |
+|---|---|---|---|
+| `[box ...]` | a plain rectangle | `w`, `h` | |
+| `[picture ...]` | a PNG | `picture` | `w`, `h` (else its size in pixels); `color` tints it |
+| `[text ...]` | a line of words | `text` | `font`, `size`, `align` (`left`, `center`, `right`), `w` (squeezed to fit), `shadow` (pixels) |
+| `[bar ...]` | a bar that fills | `value`, `w`, `h` | `min`, `max`, `toward` (`right`, `left`, `up`, `down`), `color_to`, `segments`, `gap`, `back`, `red_from`, `red`, `picture` (shown as far as it is filled) |
+| `[needle ...]` | a needle | `value` | `min`, `max`, `from`, `to`, `length`, `tail`, `width`; or `picture`, `w`, `h`, `pivot_x`, `pivot_y` |
+| `[arc ...]` | a ring that fills, or a whole one without `value` | | `value`, `min`, `max`, `from`, `to`, `radius`, `thickness`, `back`, `red_from`, `red` |
+| `[scale ...]` | a dial's marks and numbers | | `min`, `max`, `step`, `divide`, `from`, `to`, `radius`, `tick`, `inset` (the numbers', 0 none), `font`, `size`, `red_from`, `red` |
+| `[map ...]` | the course map with the cars | `w`, `h` | |
+| `[tires ...]` | the tire diagram, in races that wear tires | `w`, `h` | |
+| `[leaderboard ...]` | places, names and gaps to the leader | `w` | `rows`, `row_height`, `font`, `size`, `color` (a row), `text_color`, `own_color`, `own_text` |
+
+Every part can have:
+
+- `x`, `y`: its top left corner. A text's is the start (or the middle, or the end: `align`) of the line its letters stand on; a
+  needle's, an arc's and a scale's is the middle of the dial.
+- `y_under_mirror`: its `y` in the driver's views and with touch controls, where the mirror or the top buttons are in the way.
+- `color`: `#RRGGBB`, or `#RRGGBBAA` with how solid it is.
+- `side`: `left`, `middle` or `right`.
+- `when`: shown only while it holds. Several, with commas between them, must all hold: `when = has_fuel, fuel < 0.25, !driver`.
+  `!` is not; `<`, `<=`, `>`, `>=` and `=` compare values and numbers.
+- `blink = yes`: twice a second.
+- `option`: which of the game's own display options hides it: `position`, `lap`, `time`, `meter`, `map` or `none`. Left out, it
+  follows from what the part shows; give it to the boxes and pictures behind one.
+- `edge`: `top`, `middle` or `bottom`, for screens narrower than 4:3; else the upper half is tied to the top and the lower half to
+  the bottom.
+
+Angles (`from`, `to`) are degrees clockwise from straight up: -130 to 130 is a usual dial. A needle's picture points straight up;
+`pivot_x` and `pivot_y` are the point it turns about, from the picture's top left corner, and may lie outside it.
+
+Fonts are the disc's: `text`, `title` (large words), `times`, `digits`, `big_digits` (these two have little more than numbers) and
+`meter`. `size` is in percent.
+
+### Values
+
+For `value`, `min`, `max`, `step`, `red_from` and `when`. A number can stand in place of any.
+
+| Value | |
+|---|---|
+| `speed`, `speed_max` | in the player's unit; the end of the car's speedometer |
+| `rpm`, `red_line`, `rpm_max` | `rpm_max`: the end of the car's rev counter |
+| `revs` | 0 to 1, as the original's rev bar fills |
+| `gear`, `suggested_gear` | -1 reverse, 0 neutral; 0 when no other gear is suggested |
+| `throttle`, `brake`, `clutch` | 0 to 1 |
+| `steering`, `side_force` | -1 to 1; in g |
+| `boost`, `fuel`, `nitrous` | bar (0 to 2.4 on the original's gauge); 0 to 1; 0 to 1 |
+| `place`, `cars`, `lap`, `laps` | `laps` is 0 in a race without a number of laps |
+| `turbo`, `has_nitrous`, `has_fuel`, `has_tires`, `has_clutch` | yes or no: what the car and the race have |
+| `shift_lamp`, `asm`, `brake_sign`, `oil_sign` | yes or no: the lamps |
+| `driver`, `chase`, `touch`, `mph`, `online`, `long_race`, `leader` | yes or no: the view, touch controls on the screen, the unit, an online race, a race shown with its total time, first place |
+
+### Words
+
+In a text's `text`, in braces: `{speed}`, `{speed_unit}`, `{rpm}`, `{gear}` (R, N, 1 ...), `{suggested_gear}`, `{place}`, `{cars}`,
+`{lap}`, `{laps}`, `{lap_time}`, `{best_time}`, `{last_time}`, `{total_time}`, `{odometer}`, `{fuel}` (percent), `{boost}`,
+`{gap_leader}`, `{gap_ahead}`, `{gap_behind}` (seconds), `{name_ahead}`, `{name_behind}`. A text with a word that has nothing to say
+(no car ahead, a gap not known yet) is not drawn at all.
+
+### What the game always draws
+
+The countdown, FINISH, section times, penalties, the wrong-way sign and refueling are drawn over every HUD, so a race can always be
+followed.
+
+### Limits
+
+400 parts, a file of 256 KB, PNGs up to 2048 pixels a side and about 16 million pixels in all. HUDs are each player's own: online
+they are not sent or checked. In the settings file the choice is `race_display = mod:<mod folder>/<HUD's name>`.
+
+---
+
 ## Mods online
 
 - **Mod cars travel.** In an online lobby, a player who lacks another player's mod car, but has its donor, receives the
@@ -963,7 +1070,7 @@ beside the save, in `<save>.modevents`.
   mod's course. The lobby says who lacks it.
 - **Everyone races the same version.** The lobby compares the course file, the drivers' line, the surface and the weather, and
   starts only when all are the same. Name and pictures may differ. Spectators must have the course installed.
-- `files/` mods and texture packs are each player's own: they are not sent or checked. So a `sound_id` of
+- `files/` mods, texture packs and HUDs are each player's own: they are not sent or checked. So a `sound_id` of
   your own does not travel: a player without the mod hears no engine from that car. `[sounds]` files do; the banks must end in
   `.engn`.
 
