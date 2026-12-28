@@ -118,6 +118,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 ### Fixes
 - Garage cars show the same horsepower in GT Mode's garage, the online lobby and its car picker. An S2000 LM of 545 HP was shown as 553 HP or 544 HP
 - Choosing a car in an online lobby no longer crashes the game after another player's mod car or track has downloaded
+- Android: the on-screen keyboard shows on every phone. On some phones, typing a name or a number in the save editor gave a black screen
 - The Mercedes-Benz classics dealer no longer stops with an error at a car without a description
 - A race can be suspended with more than 256 mods installed, and in GT Mode with a Spec II save
 - The car database no longer ends the game over a tune shop list it cannot read

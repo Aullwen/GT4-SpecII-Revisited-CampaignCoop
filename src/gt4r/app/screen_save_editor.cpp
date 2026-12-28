@@ -139,7 +139,7 @@ public:
         }
     }
 
-    bool follows_aspect() const override { return NativePage::on() && !field_.keyboard_open(); }
+    bool follows_aspect() const override { return NativePage::on(); }
     bool holds_dynamic_resolution() const override { return NativePage::on(); }
 
     void update(App& app, double dt) override {
@@ -174,7 +174,8 @@ public:
 
     void render(App& app, Ui& ui) override {
         if (field_.keyboard_open()) {
-            page_header(app, ui, "SAVE EDITOR", field_title_);
+            if (NativePage::on()) native_.render(app, ui); // (in view behind the keyboard: never a black page with the keys alone)
+            else page_header(app, ui, "SAVE EDITOR", field_title_);
             return field_.draw(ui);
         }
         if (NativePage::on()) {
