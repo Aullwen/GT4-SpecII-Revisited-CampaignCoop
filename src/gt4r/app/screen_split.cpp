@@ -657,6 +657,7 @@ class SplitScreen : public Screen {
 public:
     SplitScreen(App& app, const RaceStart* chosen) : app_(app), setup_(chosen ? Setup{} : setup_from_env()) {
         wheel_ = input::WheelSettings::load(app.config());
+        app.input().set_two_players(true);
         // Without a controller of his own the second player drives with his keys of the keyboard, for the battle's time.
         if (app.input().device_filter(1) == "auto" && app.input().device_name(1) == "No device") app.input().set_keyboard(1, keys_lent_ = true);
         if (chosen && chosen->menus) {
@@ -718,6 +719,7 @@ public:
     }
     ~SplitScreen() override {
         stop_feedback();
+        app_.input().set_two_players(false);
         if (keys_lent_) app_.input().set_keyboard(1, false);
     }
 
