@@ -215,6 +215,7 @@ struct Setup {
     // A single player's race whose event row gives the player's car a place and a speed (the conductor's virtual 30, 0x347618:
     // a distance not 0 with a speed; the photo drive's row: 30 m before the line at 30 km/h): km/h, metres from the line; 0: none.
     int row_start_kmh = 0, row_start_m = 0;
+    bool show_kmh = false; // (a scripted race's unit=kmh)
     float start_back = 400, start_spacing = 20; // a rolling start's last place behind the line and the gap between places (metres)
     int start_kind = 0;        // a rolling start's kind (3 a free run's; 0 by its distance)
     bool course_start = false; // the start the course's start code gives (race/start_rule.h)
@@ -304,6 +305,7 @@ Setup setup_from_env() {
         if (k == "course") s.course = v;
         else if (k == "car") s.car = v;
         else if (k == "cars") s.cars = std::clamp(std::atoi(v.c_str()), 1, gt3r::net::kMaxRaceCars);
+        else if (k == "unit") s.show_kmh = v == "kmh"; // (else the disc's own)
         else if (k == "view") {
             s.view = v == "in" ? race::DriveCamera::kInCar : v == "roof" ? race::DriveCamera::kRoof : v == "specii-roof" ? race::DriveCamera::kSpecIIRoof : v == "interior" ? race::DriveCamera::kInterior : race::DriveCamera::kChase;
             if (v == "back") s.look_back = true;
@@ -9656,6 +9658,7 @@ private:
                 const char* names[3] = {"goldTime", "silverTime", "bronzeTime"};
                 for (int k = 0; k < 3; ++k) menu::quick_work(menus_->game()).set(names[k], targets_[k] > 0 ? s32(targets_[k]) : menu::QuickWork::kNoTime);
             }
+            if (setup_.show_kmh) hud_->set_mph(false);
             // The options' speed unit (unit_velocity), when the race came with the game's options.
             if (!setup_.options.empty()) hud_->set_mph(std::string(settings_.velocity.name).find("mph") != std::string::npos);
             if (const auto l = setup_.options.find("language"); l != setup_.options.end())
