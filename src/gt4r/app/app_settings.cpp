@@ -555,6 +555,22 @@ void App::apply_mod_shaders() {
     if (gpu_) gpu_->set_mod_shaders(vfs_ ? vfs_->shader_passes() : std::vector<gt3r::render::ModShaderPass>{});
 }
 
+const std::vector<race::ModHud>& App::mod_huds() {
+    if (mod_huds_read_ == mods_generation_) return mod_huds_;
+    mod_huds_read_ = mods_generation_;
+    mod_huds_ = vfs_ ? race::all_mod_huds(vfs_->mods()) : std::vector<race::ModHud>{};
+    for (const race::ModHud& h : mod_huds_) {
+        if (!h.active) continue;
+        if (!h.loaded()) LOG_WARN("HUD %s: %s", h.id.c_str(), h.error.c_str());
+        for (const std::string& w : h.warnings) LOG_WARN("HUD %s: %s", h.id.c_str(), w.c_str());
+    }
+    return mod_huds_;
+}
+
+const race::ModHud* App::chosen_mod_hud() {
+    return video_.race_display == settings::RaceDisplay::Mod ? race::find_hud(mod_huds(), video_.race_display_mod) : nullptr;
+}
+
 void App::rescan_mods() {
     if (!vfs_) return;
     forget_disc_music(); // (mods may replace the pieces)

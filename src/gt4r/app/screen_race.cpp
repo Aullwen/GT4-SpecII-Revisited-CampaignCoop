@@ -3550,7 +3550,7 @@ public:
     // read back x 0.1 (vf3 0x3A3778), then written by 0x3B0230: three digits, a point and the tenth ("085.3"; at or under 0
     // "\x7F\x7F\x7F.\x7F"), the unit's name joined with no space (0x472680: "km/h", "mph"). No word of the display's.
     std::string machine_speed_text(const RaceHud& hud) const { return race::machine_speed_line(machine_speed_, hud.mph()); }
-    // Ours: the GT7 style display's leaderboard: the field in race order, each car's name (an online race's: the player's) and its
+    // Ours: the GT7 style display's leaderboard and the mods' HUDs': the field in race order, each car's name (an online race's: the player's) and its
     // time behind the leader.
     void fill_standings(HudState& h, const race::RaceFlow& flow, std::span<const race::CarState> cars, size_t target) const {
         h.field_size = int(cars.size());
@@ -3649,7 +3649,7 @@ public:
         const race::RaceFlow& flow = shown_flow();
         h.place = flow.place(target);
         h.standings.clear();
-        if (h.gt7 && !h.replay) fill_standings(h, flow, cars, target);
+        if ((h.gt7 || h.mod) && !h.replay) fill_standings(h, flow, cars, target);
         // The best lap's ghost while its lap runs: counted in Position, and its mark on the map (✔ 25-sound-cars: Position 2 and
         // the ghost's mark beside the player's).
         if (target == 0 && !replaying_ && ghost_car()) h.place = place_with_ghost(h.place), h.cars.push_back({ghost_car()->position.x, ghost_car()->position.z});
@@ -6534,6 +6534,9 @@ public:
         if (setup_.hud && !monitor_up && (!results_shown() || !is_license(sequence_) || (prologue_hud_ && license_page()) || license_fading)) {
             if (hud_ && hud_->ready()) {
                 hud_state_.gt7 = app.video().race_display == settings::RaceDisplay::Gt7;
+                const race::ModHud* mod_hud = app.chosen_mod_hud();
+                hud_->use_mod_hud(mod_hud, app.mods_generation());
+                hud_state_.mod = mod_hud != nullptr;
                 race_->fill(hud_state_, *hud_);
                 clear_line_under_rows();
                 // At the player's finish the display stays full 1 s, then fades out over 0.25 s (RaceDisplay::vf41 0x3A1568,
@@ -9641,6 +9644,7 @@ private:
             }
             if (setup_.bspec) spectator_ = true;
             hud_ = std::make_unique<RaceHud>(app, race_->course().section(course::kSlotMiniMap));
+            if (hud_->ready()) hud_->use_mod_hud(app.chosen_mod_hud(), app.mods_generation()); // (its pictures read here, not in the race)
             prologue_hud_.reset();
             if (!hud_->ready()) { // (Prologue's display)
                 auto p = std::make_unique<PrologueHud>(app, race_->course().section(course::kSlotMiniMap));
