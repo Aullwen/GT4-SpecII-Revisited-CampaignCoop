@@ -124,6 +124,9 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - Android consoles on a dock: with Controller on Automatic, an external controller takes over when you connect it or press a button on it, and the built-in controls take over again when you disconnect it
 - Android: only the external controller rumbles while you play with it, not the console. Controllers can also rumble on Android 11 and older
 - Android: the on-screen keyboard shows on every phone. On some phones, typing a name or a number in the save editor gave a black screen
+- Uploading a best lap no longer freezes the game when your internet is down. If the upload fails, you can try again
+- The question about uploading your best lap opens right away after a race. With many mods it took several seconds
+- Hosting, joining or watching a lobby without internet no longer holds the game up for minutes, 5 seconds at most
 - The Mercedes-Benz classics dealer no longer stops with an error at a car without a description
 - A race can be suspended with more than 256 mods installed, and in GT Mode with a Spec II save
 - The car database no longer ends the game over a tune shop list it cannot read
