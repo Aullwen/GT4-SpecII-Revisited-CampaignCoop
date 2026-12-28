@@ -35,7 +35,6 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 ### Known, not fixed
 
-- **Android handhelds on a dock:** the controller just connected or pressed becomes player 1's on Automatic, the console's own controls are back when it is unplugged, also when a controller was chosen by name; the console's motor is still while another controller drives, and controllers rumble before Android 12 too. Not tried on a console yet
 - **Android:** some players see a black screen in the save editor, when a name or a number is typed: the keyboard was on a black page of its own, and many phones drew nothing of the keyboard itself, wherever the app opens one (its clip began above the screen, which phones' Vulkan drivers do not take). It is drawn now, over the page it was opened from, in the save editor, Settings, Quick race, the Event creator and the car picker. Confirmed on a Moto G Power 2026
 
 ### Little or not tested
