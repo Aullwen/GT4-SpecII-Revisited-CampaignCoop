@@ -245,18 +245,18 @@ FACTS = ("Power", "Top speed", "Year", "Drive", "Weight", "Torque")
 BARS = ("Speed", "Accel.", "Handling", "Braking")
 
 
-def car_info(y, w, step, more=0):
+def car_info(y, w, step, more=0, thin=0.64):
     """What a car is, in a dark box `w` wide from y on: its name, a line, the facts with their names (fact0 .. 5) and the bars."""
     inner, out = w - 12, []
     out += [wide(color("info", (0, y, w, 26 + step * 10 + 6), (18, 18, 20, 215)), 0, more), wide(text("car", (6, y + 1, inner, 22), "", "hc_20", 3, WHITE, 0.8), 0, more),
             wide(color("rule", (6, y + 23, inner, 1), (255, 255, 255, 70)), 0, more)]
     y += 26
     for i, name in enumerate(FACTS):
-        out += [text("lfact%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.72, tall=0.74), wide(text("fact%d" % i, (56, y, w - 62, step), "", "hc_20", 5, WHITE, 0.72, tall=0.74), 0, more)]
+        out += [text("lfact%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), thin, tall=0.74), wide(text("fact%d" % i, (56, y, w - 62, step), "", "hc_20", 5, WHITE, thin, tall=0.74), 0, more)]
         y += step
     y += 2
     for i, name in enumerate(BARS):
-        out += [text("lbar%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.72, tall=0.74), wide(color("sbar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (255, 255, 255, 45)), 0, more),
+        out += [text("lbar%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), thin, tall=0.74), wide(color("sbar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (255, 255, 255, 45)), 0, more),
                 color("bar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (226, 168, 36))]
         y += step
     return out
@@ -368,9 +368,9 @@ def card(i):
         wide(color("mine", (0, 24, 147, 2), GOLD, hidden=True), 0, share),
         wide(text("name", (6, 0, 88, 24), "", col=WHITE, scale=0.82), 0, share), wide(text("state", (92, 0, 50, 24), "", "hm_16", 5, PALE, 0.75), share),
         wide(picture("Card%dCar" % i, (3, 28, 141, 84)), share / 2), wide(text("none", (6, 160, 135, 20), "", "hm_16", 4, WHITE, 0.9), 0, share),
-        wide(box("Info", (0, 114, 147, 182), car_info(0, 147, 15, share)), 0, share),
-        wide(text("paint", (6, 298, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.72, tall=0.74), 0, share),
-        wide(text("aids", (6, 314, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.72, tall=0.74), 0, share)], hidden=True), i * share - 1, share)
+        wide(box("Info", (0, 114, 147, 182), car_info(0, 147, 15, share, 0.6)), 0, share),
+        wide(text("paint", (6, 298, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.64, tall=0.74), 0, share),
+        wide(text("aids", (6, 314, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.64, tall=0.74), 0, share)], hidden=True), i * share - 1, share)
 
 
 cards = page("Cards", [

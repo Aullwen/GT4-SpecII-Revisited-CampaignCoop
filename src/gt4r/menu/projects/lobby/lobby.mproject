@@ -677,7 +677,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Power"}
 											geometry rectangle {6 26 56 15}
@@ -687,7 +687,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 26 110 15}
 										}
@@ -696,7 +696,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Top speed"}
 											geometry rectangle {6 41 56 15}
@@ -706,7 +706,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 41 110 15}
 										}
@@ -715,7 +715,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Year"}
 											geometry rectangle {6 56 56 15}
@@ -725,7 +725,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 56 110 15}
 										}
@@ -734,7 +734,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Drive"}
 											geometry rectangle {6 71 56 15}
@@ -744,7 +744,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 71 110 15}
 										}
@@ -753,7 +753,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Weight"}
 											geometry rectangle {6 86 56 15}
@@ -763,7 +763,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 86 110 15}
 										}
@@ -772,7 +772,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Torque"}
 											geometry rectangle {6 101 56 15}
@@ -782,7 +782,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											geometry rectangle {56 101 110 15}
 										}
@@ -791,7 +791,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Speed"}
 											geometry rectangle {6 118 56 15}
@@ -815,7 +815,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Accel."}
 											geometry rectangle {6 133 56 15}
@@ -839,7 +839,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Handling"}
 											geometry rectangle {6 148 56 15}
@@ -863,7 +863,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.64}
 											scale_y digit {0.74}
 											text string {"Braking"}
 											geometry rectangle {6 163 56 15}
@@ -1824,7 +1824,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Power"}
 											geometry rectangle {6 26 56 15}
@@ -1834,7 +1834,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 26 85 15}
@@ -1844,7 +1844,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Top speed"}
 											geometry rectangle {6 41 56 15}
@@ -1854,7 +1854,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 41 85 15}
@@ -1864,7 +1864,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Year"}
 											geometry rectangle {6 56 56 15}
@@ -1874,7 +1874,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 56 85 15}
@@ -1884,7 +1884,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Drive"}
 											geometry rectangle {6 71 56 15}
@@ -1894,7 +1894,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 71 85 15}
@@ -1904,7 +1904,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Weight"}
 											geometry rectangle {6 86 56 15}
@@ -1914,7 +1914,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 86 85 15}
@@ -1924,7 +1924,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Torque"}
 											geometry rectangle {6 101 56 15}
@@ -1934,7 +1934,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 101 85 15}
@@ -1944,7 +1944,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Speed"}
 											geometry rectangle {6 118 56 15}
@@ -1969,7 +1969,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Accel."}
 											geometry rectangle {6 133 56 15}
@@ -1994,7 +1994,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Handling"}
 											geometry rectangle {6 148 56 15}
@@ -2019,7 +2019,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Braking"}
 											geometry rectangle {6 163 56 15}
@@ -2046,7 +2046,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 298 135 16}
@@ -2056,7 +2056,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 314 135 16}
@@ -2167,7 +2167,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Power"}
 											geometry rectangle {6 26 56 15}
@@ -2177,7 +2177,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 26 85 15}
@@ -2187,7 +2187,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Top speed"}
 											geometry rectangle {6 41 56 15}
@@ -2197,7 +2197,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 41 85 15}
@@ -2207,7 +2207,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Year"}
 											geometry rectangle {6 56 56 15}
@@ -2217,7 +2217,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 56 85 15}
@@ -2227,7 +2227,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Drive"}
 											geometry rectangle {6 71 56 15}
@@ -2237,7 +2237,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 71 85 15}
@@ -2247,7 +2247,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Weight"}
 											geometry rectangle {6 86 56 15}
@@ -2257,7 +2257,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 86 85 15}
@@ -2267,7 +2267,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Torque"}
 											geometry rectangle {6 101 56 15}
@@ -2277,7 +2277,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 101 85 15}
@@ -2287,7 +2287,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Speed"}
 											geometry rectangle {6 118 56 15}
@@ -2312,7 +2312,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Accel."}
 											geometry rectangle {6 133 56 15}
@@ -2337,7 +2337,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Handling"}
 											geometry rectangle {6 148 56 15}
@@ -2362,7 +2362,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Braking"}
 											geometry rectangle {6 163 56 15}
@@ -2389,7 +2389,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 298 135 16}
@@ -2399,7 +2399,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 314 135 16}
@@ -2509,7 +2509,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Power"}
 											geometry rectangle {6 26 56 15}
@@ -2519,7 +2519,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 26 85 15}
@@ -2529,7 +2529,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Top speed"}
 											geometry rectangle {6 41 56 15}
@@ -2539,7 +2539,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 41 85 15}
@@ -2549,7 +2549,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Year"}
 											geometry rectangle {6 56 56 15}
@@ -2559,7 +2559,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 56 85 15}
@@ -2569,7 +2569,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Drive"}
 											geometry rectangle {6 71 56 15}
@@ -2579,7 +2579,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 71 85 15}
@@ -2589,7 +2589,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Weight"}
 											geometry rectangle {6 86 56 15}
@@ -2599,7 +2599,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 86 85 15}
@@ -2609,7 +2609,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Torque"}
 											geometry rectangle {6 101 56 15}
@@ -2619,7 +2619,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 101 85 15}
@@ -2629,7 +2629,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Speed"}
 											geometry rectangle {6 118 56 15}
@@ -2654,7 +2654,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Accel."}
 											geometry rectangle {6 133 56 15}
@@ -2679,7 +2679,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Handling"}
 											geometry rectangle {6 148 56 15}
@@ -2704,7 +2704,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Braking"}
 											geometry rectangle {6 163 56 15}
@@ -2731,7 +2731,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 298 135 16}
@@ -2741,7 +2741,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 314 135 16}
@@ -2852,7 +2852,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Power"}
 											geometry rectangle {6 26 56 15}
@@ -2862,7 +2862,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 26 85 15}
@@ -2872,7 +2872,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Top speed"}
 											geometry rectangle {6 41 56 15}
@@ -2882,7 +2882,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 41 85 15}
@@ -2892,7 +2892,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Year"}
 											geometry rectangle {6 56 56 15}
@@ -2902,7 +2902,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 56 85 15}
@@ -2912,7 +2912,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Drive"}
 											geometry rectangle {6 71 56 15}
@@ -2922,7 +2922,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 71 85 15}
@@ -2932,7 +2932,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Weight"}
 											geometry rectangle {6 86 56 15}
@@ -2942,7 +2942,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 86 85 15}
@@ -2952,7 +2952,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Torque"}
 											geometry rectangle {6 101 56 15}
@@ -2962,7 +2962,7 @@ Project {
 											font string {"hc_20"}
 											align digit {5}
 											text_color RGBA {235 235 235 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											wide_w digit {0.5}
 											geometry rectangle {56 101 85 15}
@@ -2972,7 +2972,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Speed"}
 											geometry rectangle {6 118 56 15}
@@ -2997,7 +2997,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Accel."}
 											geometry rectangle {6 133 56 15}
@@ -3022,7 +3022,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Handling"}
 											geometry rectangle {6 148 56 15}
@@ -3047,7 +3047,7 @@ Project {
 											font string {"hc_20"}
 											align digit {3}
 											text_color RGBA {175 175 178 255}
-											scale_x digit {0.72}
+											scale_x digit {0.6}
 											scale_y digit {0.74}
 											text string {"Braking"}
 											geometry rectangle {6 163 56 15}
@@ -3074,7 +3074,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 298 135 16}
@@ -3084,7 +3084,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {225 225 225 255}
-									scale_x digit {0.72}
+									scale_x digit {0.64}
 									scale_y digit {0.74}
 									wide_w digit {0.5}
 									geometry rectangle {6 314 135 16}

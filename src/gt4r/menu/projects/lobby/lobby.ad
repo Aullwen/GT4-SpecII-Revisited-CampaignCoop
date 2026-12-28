@@ -326,16 +326,20 @@ module LobbyProject::LobbyRoot
         Listing::Pane::name.visible = pane == 1;
         Listing::Pane::Info.visible = pane == 2;
         if (pane == 2)
-            showInfo(Listing::Pane::Info, "pane_");
+            showInfo(Listing::Pane::Info, "pane_", 0.57);
     }
 
-    // A car's box: its name, its facts and its bars, by the names that begin with `of`.
-    function showInfo(info, of)
+    // A car's box: its name, its facts (`thin`: how wide their letters are) and its bars, by the names that begin with `of`.
+    function showInfo(info, of, thin)
     {
         var lobby = main::lobby;
         setLabel(info["car"], lobby.text(of + "car"));
         for (var i = 0; i < 6; i++)
-            setLabel(info["fact" + i.toString()], lobby.text(of + "fact" + i.toString()));
+        {
+            info["fact" + i.toString()].text = lobby.text(of + "fact" + i.toString());
+            info["fact" + i.toString()].scale_x = thin;
+            info["lfact" + i.toString()].scale_x = thin;
+        }
         for (var i = 0; i < 4; i++)
         {
             var part = lobby.number(of + "bar" + i.toString()); // of 100; 0: none, or not known
@@ -597,11 +601,11 @@ module LobbyProject::LobbyRoot
                 setLabel(card["name"], lobby.getLabel("cards", i));
                 setLabel(card["state"], lobby.getExtra("cards", i));
                 setLabel(card["paint"], lobby.getDetail("cards", i));
-                setLabel(card["aids"], lobby.getNote("cards", i));
+                card["aids"].text = lobby.getNote("cards", i);
                 card["Info"].visible = lobby.isEnabled("cards", i);
                 if (lobby.isEnabled("cards", i))
                 {
-                    showInfo(card["Info"], "card" + i.toString() + "_");
+                    showInfo(card["Info"], "card" + i.toString() + "_", side < 40 ? 0.51 : 0.6);
                     card["Info"]["car"].color = lobby.warns("cards", i) ? ink(255, 110, 90) : ink(235, 235, 235);
                 }
                 card["mine"].visible = lobby.isMarked("cards", i);

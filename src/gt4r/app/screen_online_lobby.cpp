@@ -3035,6 +3035,7 @@ private:
         v.list("rows", std::move(rows));
         face_pane_course(v, face_course());
     }
+    std::array<SDL_FRect, 4> card_at_{}; // where each card's car goes, as the page was last drawn
     static constexpr int kFaceCards = 4; // the entry list's cards a page (tools/lobby-layout.py)
     void face_cards(menu::LobbyView& v) {
         face_key_.clear();
@@ -3089,12 +3090,12 @@ private:
             // The cards' cars in one picture, with the last card's (the cards behind are drawn by then).
             const std::vector<ViewEntry> entries = view_entries();
             const int first = view_top_ * kFaceCards, count = std::clamp(int(entries.size()) - first, 0, kFaceCards), slot = name[4] - '0';
+            if (slot < kFaceCards) card_at_[size_t(slot)] = at;
             if (slot != count - 1) return;
-            const float k = at.w / 141; // (tools/lobby-layout.py: the cards 151 apart)
             std::vector<CarPreview3D::Card> cards;
             for (int i = 0; i < count; ++i) {
                 const std::optional<net::CarChoice>& c = entries[size_t(first + i)].choice;
-                cards.push_back({c ? c->label : "", c ? int(c->paint) : 0, {at.x + float(i - slot) * 151 * k, at.y, at.w, at.h}, false});
+                cards.push_back({c ? c->label : "", c ? int(c->paint) : 0, card_at_[size_t(i)], false});
             }
             grid_preview_.draw_grid(app_, cards);
             for (int i = 0; i < count; ++i)
