@@ -43,7 +43,8 @@ TEST(menu_frame_corner_colors) {
     CHECK(menu::frame_part_colors({{1, 2, 3, 4}}, {0, 0, 1, 1}, 8, 8).size() == 1);
 }
 
-TEST("a clip never begins off the screen (phones' drivers draw nothing then)") {
+// A clip never begins off the screen: phones' drivers draw nothing then.
+TEST(menu_clip_never_below_zero) {
     const menu::ScreenClip a = menu::screen_clip(158, -12, 480, 360), b = menu::screen_clip(10, 20, 30, 40), c = menu::screen_clip(-50, -50, 20, 20);
     CHECK((a.x == 158 && a.y == 0 && a.w == 480 && a.h == 348));
     CHECK((b.x == 10 && b.y == 20 && b.w == 30 && b.h == 40));
