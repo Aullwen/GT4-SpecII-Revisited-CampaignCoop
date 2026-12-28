@@ -383,7 +383,7 @@ std::optional<HudLayout> parse_hud(std::string_view text, std::vector<std::strin
             if (p.kind == Kind::Text && key == "text") {
                 std::string bad;
                 text_given = true;
-                if (!parse_text(value, p.text, bad)) warn(at + ": there is no {" + bad + "}"), whole = false;
+                if (!parse_text(value, p.text, bad)) warn(at + ": there is no word '" + bad + "'"), whole = false;
                 continue;
             }
             bool known = true;

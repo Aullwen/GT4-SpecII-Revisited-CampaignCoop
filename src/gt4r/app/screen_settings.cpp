@@ -1448,7 +1448,7 @@ private:
         for (const race::ModHud& h : app.mod_huds()) {
             if (h.mod != m.id) continue;
             if (!std::exchange(any, true)) rows_.heading("Its race displays");
-            rows_.info(h.layout.name, !h.loaded() ? h.error : h.warnings.empty() ? "choose it in Settings > Display > Race display" : h.warnings.front());
+            rows_.info(h.layout.name, !h.loaded() ? h.error : h.warnings.empty() ? "under Display > Race display" : h.warnings.front());
             if (h.loaded())
                 for (size_t i = 1; i < h.warnings.size() && i < 8; ++i) rows_.info("", h.warnings[i]);
         }
