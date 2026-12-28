@@ -73,7 +73,7 @@ constexpr Help kHelp[] = {
     {"Controls' opacity", "How clearly the on-screen controls are seen."},
     {"Controls' size", "How large the on-screen controls are."},
     {"Pedals on the", "Which side of the screen has the pedals."},
-    {"Phone vibration", "Lets the phone itself vibrate when the controls have no motor."},
+    {"Phone vibration", "Lets the phone or handheld itself vibrate when its own controls have no motor."},
     // Views & replays
     {"Views", "Which views the view button goes through in a race."},
     {"In-car camera", "Whether the view from inside the car shakes with the road."},
