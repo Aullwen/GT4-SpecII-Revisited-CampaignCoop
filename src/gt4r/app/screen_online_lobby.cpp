@@ -1909,9 +1909,14 @@ private:
         }
         return out;
     }
-    // A car's power (PS) and weight (kg) as raced, worked out once per car (CarBuilder's figures
-    // through the lobby's callbacks; the stock figures when those are not set).
-    std::pair<float, int> figures_of(const net::CarChoice& c) {
+    // A car's power (PS), weight (kg), top speed (km/h) and torque (kgf.m) as raced, worked out once per car (CarBuilder's
+    // figures through the lobby's callbacks; the stock figures when those are not set).
+    struct Figures {
+        float power = 0;
+        int weight = 0;
+        float top_speed = 0, torque = 0;
+    };
+    Figures figures_of(const net::CarChoice& c) {
         std::string key = c.label + (c.garage ? "/g" : "/d");
         if (c.garage) { // (its condition too: the engine's wear and oil change its power)
             key.append(reinterpret_cast<const char*>(c.equipment.bytes.data()), c.equipment.bytes.size());
@@ -1929,29 +1934,33 @@ private:
             if (!power) power = cars_->display_ps(c.label);
             if (!weight) weight = int(std::lround(cars_->stats(c.label).weight_kg));
         }
+        float speed = l.top_speed_of ? float(l.top_speed_of(c)) : 0.0f, torque = l.torque_of ? l.torque_of(c) : 0.0f;
+        if ((speed <= 0 || torque <= 0) && cars_) {
+            const CarCatalog::Stats s = cars_->stats(c.label);
+            if (speed <= 0) speed = s.top_speed_kmh;
+            if (torque <= 0) torque = s.torque_kgfm;
+        }
         if (figures_.size() > 64) figures_.clear();
-        return figures_[key] = {power, weight};
+        return figures_[key] = {power, weight, speed, torque};
     }
     // A card's lines: the car, its figures as raced (a garage car's tuned; the catalog's when they cannot be worked out), its
     // color and settings.
     struct CardTexts {
-        std::string car, stats, detail;
+        std::string car, stats, detail; // (detail: its paint, then aids)
+        std::string paint, aids;
     };
     CardTexts card_texts(const net::CarChoice& c) {
         CardTexts t;
         t.car = (c.garage ? "Garage: " : "") + (cars_ ? cars_->name(c.label) : c.label);
-        const auto [power, weight] = figures_of(c);
+        const auto [power, weight, kmh, torque] = figures_of(c);
         if (power > 0) t.stats = std::to_string(int(std::lround(power * 0.98619f))) + " HP";
         if (cars_) {
-            const int tuned = net::lobby().top_speed_of ? net::lobby().top_speed_of(c) : 0;
-            const float kmh = tuned > 0 ? float(tuned) : cars_->stats(c.label).top_speed_kmh;
             if (kmh > 0) t.stats += (t.stats.empty() ? "" : "  ") + std::to_string(int(std::lround(kmh))) + " km/h est.";
         }
         if (weight > 0) t.stats += (t.stats.empty() ? "" : "  ") + std::to_string(weight) + " kg";
-        if (const std::vector<CarCatalog::Paint>* paints = paints_of(c.label); paints && c.paint < paints->size()) t.detail = (*paints)[c.paint].name;
-        t.detail += (t.detail.empty() ? "" : "  ") + std::string(c.automatic ? "AT" : "MT");
-        if (c.asm_on) t.detail += "  ASM";
-        if (c.tcs_on) t.detail += "  TCS";
+        if (const std::vector<CarCatalog::Paint>* paints = paints_of(c.label); paints && c.paint < paints->size()) t.paint = (*paints)[c.paint].name;
+        t.aids = std::string(c.automatic ? "AT" : "MT") + (c.asm_on ? "  ASM" : "") + (c.tcs_on ? "  TCS" : "");
+        t.detail = t.paint + (t.paint.empty() ? "" : "  ") + t.aids;
         return t;
     }
     bool view_back(MenuInput& m) {
@@ -2088,7 +2097,9 @@ private:
                 (void)card_icon_.draw_scaled(app_, choice_.label, x + (w - pic_w) / 2, 238, pic_h);
             }
             ui.text(x + 8, 302, Ui::clip(car_text(), w - 16), colors::kAccent);
-            const auto [power, weight] = figures_of(choice_);
+            const Figures figures = figures_of(choice_);
+            const float power = figures.power;
+            const int weight = figures.weight;
             std::string stats;
             if (power > 0) stats = std::to_string(int(std::lround(power * 0.98619f))) + " HP";
             if (weight > 0) stats += (stats.empty() ? "" : "  ") + std::to_string(weight) + " kg";
@@ -2204,9 +2215,8 @@ private:
         const std::vector<int> garage = usable_garage();
         for (int k : garage) {
             const net::CarChoice& c = garage_[size_t(k)].choice;
-            const auto [power, weight] = figures_of(c); // (as built: its tuned parts)
-            const int kmh = net::lobby().top_speed_of ? net::lobby().top_speed_of(c) : 0;
-            o.garage.push_back({c.label, c.paint, "", k, power, weight, float(kmh)});
+            const Figures f = figures_of(c); // (as built: its tuned parts)
+            o.garage.push_back({c.label, c.paint, "", k, f.power, f.weight, f.top_speed, f.torque});
         }
         o.garage_chosen = [this, garage](int i) {
             take_garage(garage[size_t(i)]);
@@ -2919,9 +2929,25 @@ private:
     }
 
     void face_pane_car(menu::LobbyView& v, const net::CarChoice& c) {
-        const CardTexts texts = card_texts(c);
         v.number["pane"] = 2;
-        v.text["pane_name"] = texts.car, v.text["pane_line0"] = texts.stats, v.text["pane_line1"] = texts.detail;
+        face_car_info(v, "pane_", c);
+    }
+    // A car's box as it races (lobby.ad showInfo), by the names that begin with `of`.
+    void face_car_info(menu::LobbyView& v, const std::string& of, const net::CarChoice& c) {
+        const CarCatalog::Car* car = cars_ ? cars_->find(c.label) : nullptr;
+        if (!car) {
+            v.text[of + "car"] = card_texts(c).car;
+            return;
+        }
+        const Figures f = figures_of(c);
+        CarCatalog::Stats stats = cars_->stats(c.label);
+        stats.weight_kg = float(f.weight), stats.top_speed_kmh = f.top_speed, stats.torque_kgfm = f.torque;
+        face_car_box(v, of, (c.garage ? "Garage: " : "") + car->name, car_facts(*car, f.power, f.top_speed, float(f.weight), f.torque), car_performance(*cars_, *car, stats, f.power));
+    }
+    static void face_car_box(menu::LobbyView& v, const std::string& of, const std::string& name, const std::array<std::string, 6>& facts, const std::array<float, 4>& bars) {
+        v.text[of + "car"] = name;
+        for (size_t i = 0; i < facts.size(); ++i) v.text[of + "fact" + std::to_string(i)] = facts[i].empty() ? "-" : facts[i];
+        for (size_t i = 0; i < bars.size(); ++i) v.number[of + "bar" + std::to_string(i)] = std::max(0, int(std::lround(bars[i] * 100)));
     }
     std::optional<net::CarChoice> cpu_choice(int i) {
         net::Lobby& l = net::lobby();
@@ -3009,22 +3035,25 @@ private:
         v.list("rows", std::move(rows));
         face_pane_course(v, face_course());
     }
+    static constexpr int kFaceCards = 4; // the entry list's cards a page (tools/lobby-layout.py)
     void face_cards(menu::LobbyView& v) {
         face_key_.clear();
         const std::vector<ViewEntry> entries = view_entries();
-        const int pages = std::max(1, (int(entries.size()) + 5) / 6);
+        const int pages = std::max(1, (int(entries.size()) + kFaceCards - 1) / kFaceCards);
         view_top_ = std::clamp(view_top_, 0, pages - 1);
         v.text["page"] = "view", v.text["title"] = "Entry List";
         v.text["subtitle"] = std::to_string(entries.size()) + (entries.size() == 1 ? " car" : " cars") + (pages > 1 ? "   page " + std::to_string(view_top_ + 1) + " of " + std::to_string(pages) : "");
         v.number["pages"] = pages;
         menu::LobbyRows cards;
-        for (size_t i = size_t(view_top_) * 6; i < entries.size() && cards.size() < 6; ++i) {
+        for (size_t i = size_t(view_top_) * kFaceCards; i < entries.size() && cards.size() < kFaceCards; ++i) {
             const ViewEntry& e = entries[i];
             menu::LobbyRow r = face_row(e.name);
             r.extra = e.status, r.mark = e.mine, r.warn = e.blocked, r.enabled = e.choice && !e.choice->label.empty();
             if (r.enabled) {
                 CardTexts texts = card_texts(*e.choice);
-                r.value = std::move(texts.car), r.detail = std::move(texts.stats), r.note = std::move(texts.detail);
+                r.value = texts.car + "  " + texts.stats; // (not shown: another figure makes another list, and the cards are filled again)
+                r.detail = std::move(texts.paint), r.note = std::move(texts.aids);
+                face_car_info(v, "card" + std::to_string(cards.size()) + "_", *e.choice);
             }
             cards.push_back(std::move(r));
         }
@@ -3035,10 +3064,8 @@ private:
         v.lists["rows"] = picker_->rows();
         const LobbyCarPicker::Car& c = picker_->car();
         if (c.label.empty()) return;
-        v.number["pane"] = 2, v.number["bars"] = 1;
-        v.text["pane_name"] = c.name;
-        for (size_t i = 0; i < c.facts.size() && i < 4; ++i) v.text["pane_line" + std::to_string(i)] = c.facts[i];
-        for (size_t i = 0; i < c.bars.size(); ++i) v.number["bar" + std::to_string(i)] = c.bars[i] < 0 ? -1 : int(std::lround(c.bars[i] * 100));
+        v.number["pane"] = 2;
+        face_car_box(v, "pane_", c.name, c.facts, c.bars);
     }
 
     // The pictures the lobby draws in the script's faces: the course's, the cars'.
@@ -3061,13 +3088,13 @@ private:
         } else if (name.size() == 8 && name.starts_with("Card") && name.ends_with("Car")) {
             // The cards' cars in one picture, with the last card's (the cards behind are drawn by then).
             const std::vector<ViewEntry> entries = view_entries();
-            const int first = view_top_ * 6, count = std::clamp(int(entries.size()) - first, 0, 6), slot = name[4] - '0';
+            const int first = view_top_ * kFaceCards, count = std::clamp(int(entries.size()) - first, 0, kFaceCards), slot = name[4] - '0';
             if (slot != count - 1) return;
-            const float k = at.w / 180; // (tools/lobby-layout.py: the cards 202 apart, 172 down, three a row)
+            const float k = at.w / 141; // (tools/lobby-layout.py: the cards 151 apart)
             std::vector<CarPreview3D::Card> cards;
             for (int i = 0; i < count; ++i) {
                 const std::optional<net::CarChoice>& c = entries[size_t(first + i)].choice;
-                cards.push_back({c ? c->label : "", c ? int(c->paint) : 0, {at.x + float(i % 3 - slot % 3) * 202 * k, at.y + float(i / 3 - slot / 3) * 172 * k, at.w, at.h}, false});
+                cards.push_back({c ? c->label : "", c ? int(c->paint) : 0, {at.x + float(i - slot) * 151 * k, at.y, at.w, at.h}, false});
             }
             grid_preview_.draw_grid(app_, cards);
             for (int i = 0; i < count; ++i)
@@ -3147,7 +3174,7 @@ private:
         if (verb == "back") return face_back();
         if (page() == Page::ViewCars) {
             if (verb == "page") {
-                const int pages = std::max(1, (int(view_entries().size()) + 5) / 6);
+                const int pages = std::max(1, (int(view_entries().size()) + kFaceCards - 1) / kFaceCards);
                 view_top_ = (view_top_ + arg + pages) % pages;
             } else if (verb == "track") open_page(Page::ViewTrack);
             return;
@@ -3240,7 +3267,7 @@ private:
         if (i < 0 || size_t(i) >= face_players_.size()) return;
         const int who = face_players_[size_t(i)];
         if (choice == 0) {
-            view_top_ = i / 6, face_from_cards_ = true;
+            view_top_ = i / kFaceCards, face_from_cards_ = true;
             open_page(Page::ViewCars);
         } else if (who == net::lobby().session().my_id()) {
             if (choice == 1) watch_replay();
@@ -3370,7 +3397,7 @@ private:
     CarPreview3D grid_preview_; // the View cars cards' models
     std::array<CarIcon, 6> grid_icons_; // their fallback pictures
     TrackPreview track_; // course maps and lengths
-    std::map<std::string, std::pair<float, int>> figures_; // a car as raced: power PS, weight kg
+    std::map<std::string, Figures> figures_; // a car as raced
     // Lobby chat (draw_chat).
     bool chat_open_ = false, chat_open_request_ = false;
     std::string chat_input_;

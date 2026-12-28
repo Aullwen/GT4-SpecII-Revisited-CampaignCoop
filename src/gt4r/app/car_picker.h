@@ -132,7 +132,7 @@ struct CarPickerOptions {
         // Its figures as built (tuned parts), shown in place of the catalog's stock ones (0: unknown, the catalog's).
         float power_ps = 0; // (with its fraction: rounded once, in the unit shown)
         int weight_kg = 0;
-        float top_speed_kmh = 0;
+        float top_speed_kmh = 0, torque_kgfm = 0;
     };
     std::vector<GarageCar> garage;
     std::function<void(int)> garage_chosen;

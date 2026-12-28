@@ -179,6 +179,7 @@ public:
     std::function<float(const CarChoice&)> power_of; // PS with its fraction (the shown figure is rounded in the player's unit)
     std::function<int(const CarChoice&)> weight_of;
     std::function<int(const CarChoice&)> top_speed_of; // km/h as raced
+    std::function<float(const CarChoice&)> torque_of; // kgf.m as raced
     // Our Spec II disc, by whoever has it (before begin: our record carries it).
     SpecIIDisc our_disc = SpecIIDisc::None;
     // Why a car may not race because the players' discs, by their patches, have other makes of it ("" : it may).

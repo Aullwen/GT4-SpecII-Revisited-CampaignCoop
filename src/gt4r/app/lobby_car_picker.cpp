@@ -32,6 +32,18 @@ int color_of(const std::array<u8, 3>& c) { return int(c[0]) | int(c[1]) << 8 | i
 
 } // namespace
 
+std::array<std::string, 6> car_facts(const CarCatalog::Car& car, float ps, float kmh, float kg, float kgfm) {
+    std::array<std::string, 6> f;
+    if (ps > 0) f[0] = std::to_string(hp(ps)) + " HP (" + number(ps) + " PS)";
+    if (kmh > 0) f[1] = number(kmh) + " km/h (" + number(kmh * 0.621371f) + " mph)";
+    if (car.year > 0) f[2] = std::to_string(car.year);
+    f[3] = car.layout();
+    if (car.race_car()) f[3] += (f[3].empty() ? "" : "   ") + std::string("Race car");
+    if (kg > 0) f[4] = number(kg) + " kg";
+    if (kgfm > 0) f[5] = number(kgfm) + " kgfm";
+    return f;
+}
+
 LobbyCarPicker::LobbyCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen)
     : app_(app), cars_(std::move(cars)), o_(std::move(options)), chosen_(std::move(chosen)) {
     for (const CarCatalog::Car& c : cars_->cars())
@@ -376,18 +388,9 @@ const LobbyCarPicker::Car& LobbyCarPicker::car() {
         if (g.power_ps > 0) ps = g.power_ps;
         if (g.weight_kg > 0) stats.weight_kg = float(g.weight_kg);
         if (g.top_speed_kmh > 0) stats.top_speed_kmh = g.top_speed_kmh;
+        if (g.torque_kgfm > 0) stats.torque_kgfm = g.torque_kgfm;
     }
-    std::string first = c->maker;
-    const auto more = [](std::string& s, const std::string& t) { if (!t.empty()) s += (s.empty() ? "" : "   ") + t; };
-    more(first, c->year > 0 ? std::to_string(c->year) : "");
-    more(first, c->race_car() ? "Race car" : "");
-    if (!first.empty()) car_.facts.push_back(first);
-    if (ps > 0) car_.facts.push_back(std::to_string(hp(ps)) + " HP (" + number(ps) + " PS)");
-    if (stats.top_speed_kmh > 0) car_.facts.push_back(number(stats.top_speed_kmh) + " km/h (" + number(stats.top_speed_kmh * 0.621371f) + " mph) est.");
-    std::string last = c->layout();
-    more(last, stats.weight_kg > 0 ? number(stats.weight_kg) + " kg" : "");
-    more(last, stats.torque_kgfm > 0 ? number(stats.torque_kgfm) + " kgfm" : "");
-    if (!last.empty()) car_.facts.push_back(last);
+    car_.facts = car_facts(*c, ps, stats.top_speed_kmh, stats.weight_kg, stats.torque_kgfm);
     car_.bars = car_performance(*cars_, *c, stats, ps);
     return car_;
 }

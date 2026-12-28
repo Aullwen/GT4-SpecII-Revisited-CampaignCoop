@@ -303,6 +303,12 @@ int CarBuilder::weight(const CarChoice& c) const {
     return f ? f->weight : 0;
 }
 
+float CarBuilder::torque(const CarChoice& c) const {
+    const std::optional<sim::Equipment> eq = raced(c, 0);
+    const std::optional<sim::ShowroomFigures> f = eq ? showroom_->figures(*eq, condition_factor(program_, c)) : std::nullopt;
+    return f ? std::max(0.0f, f->torque.host()) : 0.0f;
+}
+
 int CarBuilder::top_speed(const CarChoice& c) const {
     const std::optional<sim::Equipment> eq = raced(c, 0);
     const std::optional<sim::ShowroomFigures> f = eq ? showroom_->figures(*eq, condition_factor(program_, c)) : std::nullopt;

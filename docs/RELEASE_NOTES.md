@@ -34,6 +34,7 @@ Finish any suspended race before you update: a suspended race only resumes in th
 
 ### New online lobby
 - The whole lobby is rebuilt in the game's own style: the first page, the lobby list, the room, the course list, the rules, the car picker and the chat
+- The car picker and the **Entry List** say what each car is: power, top speed, year, drive, weight, torque, and bars for speed, acceleration, handling and braking. In the Entry List they are the figures each player races with, tuned parts and engine wear included
 - **Online Battle** is also on Arcade's Mode Selection page
 - The public lobby list clears itself when it stops getting updates, instead of showing lobbies that closed long ago
 - Choosing a lobby that has just closed takes you back to a fresh list and says so, instead of "The host refused: no session with that code"

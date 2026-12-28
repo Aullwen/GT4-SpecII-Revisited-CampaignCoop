@@ -1723,7 +1723,10 @@ public:
         if (!c.label.empty()) {
             // (a page whose rows have controls keeps them clear)
             const bool controls = std::any_of(rows_.rows.begin(), rows_.rows.end(), [](const PageRow& r) { return r.kind == PageRow::Kind::Choice; });
-            l.aside.shown = true, l.aside.over = controls, l.aside.name = c.name, l.aside.lines = c.facts, l.aside.bars = c.bars;
+            l.aside.shown = true, l.aside.over = controls, l.aside.name = c.name, l.aside.bars = c.bars;
+            const auto pair = [&](size_t a, size_t b) { return c.facts[a] + (c.facts[a].empty() || c.facts[b].empty() ? "" : "   ") + c.facts[b]; };
+            for (const std::string& line : {pair(2, 3), c.facts[0], c.facts[1], pair(4, 5)})
+                if (!line.empty()) l.aside.lines.push_back(line);
             l.paint = [this, label = c.label, paint = c.paint](App& a, gt3r::Ui&, const std::string& place, const gt3r::UiRect& r) {
                 if (place != "aside" || preview_.draw(a, label, paint, {r.x, r.y, r.w, r.h})) return;
                 const float h = std::min(r.h, r.w * 0.6f) * 0.8f;
