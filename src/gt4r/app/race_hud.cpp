@@ -659,7 +659,7 @@ struct RaceHud::Impl {
             const float at = radius - 7 - 3 - dial_number_reach(n, d);
             draw_dial_number(numbers, n, cx + d.x * at, cy + d.y * at, kGt7White, o);
         }
-        draw_text(font("hm_16", 60, 1), cx, cy + 25, kCentered, kTextGray, o, unit); // (under the needle's middle, clear of the numbers)
+        draw_text(font("hm_16", 60, 1), cx, cy + 22, kCentered, kTextGray, o, unit); // (under the needle's middle, clear of the numbers)
         const SDL_FPoint d = dir(race::needle_angle(value, min, max, a0, a1));
         const SDL_FPoint n{-d.y, d.x};
         triangles({vertex(cx - d.x * radius * 0.18f - n.x * 2, cy - d.y * radius * 0.18f - n.y * 2, 232, 0, 18, o),
