@@ -255,6 +255,7 @@ TEST(settings_video_round_trip) {
     CHECK(!v.car_detail);
     // The game's own draw distance unless the player asks for more.
     CHECK(v.draw_distance == DrawDistance::Original);
+    CHECK(v.race_display == RaceDisplay::Original);
     v.save(ini);
     CHECK(ini.serialize().find("video") == std::string::npos);
     // Every field changed comes back, and only the changed ones are written.
@@ -265,6 +266,7 @@ TEST(settings_video_round_trip) {
     v.draw_distance = DrawDistance::Unlimited;
     v.msaa = 8, v.anisotropy = 16, v.render_scale = 1.25f, v.gamma = 1.15f, v.aspect = gt3r::platform::Aspect::Classic, v.gpu = Gpu::Gles;
     v.split_side_by_side = true;
+    v.race_display = RaceDisplay::Gt7;
     v.thermal = false;
     v.smoke_picture = SmokePicture::Smaller;
     v.car_reflections = CarReflections::PerTriangle;

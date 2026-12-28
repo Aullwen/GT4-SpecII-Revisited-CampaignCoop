@@ -30,6 +30,15 @@ struct HudState {
     bool stepless = false;            // a stepless gearbox: forward "C"
     bool driver_view = false;         // the car's own views' panel (in-car, roof, bumper), else the small one
     int place = 1;                    // 1 the leader
+    bool gt7 = false;                 // ours: the display after Gran Turismo 7's ([video] race_display)
+    int field_size = 0;               // (gt7) the cars in the race
+    struct Standing {
+        int place = 0;
+        std::string name;
+        s64 gap_ms = -1;              // behind the leader; -1 unknown, 0 the leader
+        bool player = false;
+    };
+    std::vector<Standing> standings;  // (gt7) in race order: the leaderboard
     int lap = 1, laps = 0;            // the lap being driven; the race's laps (0: no count)
     bool no_lap = false;              // no lap count at all
     s64 lap_ms = -1, best_ms = -1, last_ms = -1;

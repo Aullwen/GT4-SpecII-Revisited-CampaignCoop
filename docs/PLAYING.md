@@ -237,6 +237,7 @@ stretch_images_to_16_9 = auto ; auto (on with a mod drawn for a 16:9 TV) | on | 
 vsync = on               ; on | off
 frame_rate_target = unlimited ; 30, 60, 90, 120 or unlimited. At 30 fps input still targets 60 Hz.
 thermal = auto           ; auto | off (Android phones and tablets)
+race_display = original  ; original | gt7 (license tests, B-spec, replays and two players keep the original)
 show_fps = off           ; on | off
 fps_resolution = off     ; on: the frame rate counter shows the 3D resolution too (Developer tools)
 gamma = 1.00             ; 0.50 .. 2.00

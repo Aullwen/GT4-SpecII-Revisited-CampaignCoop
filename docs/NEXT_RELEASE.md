@@ -111,6 +111,9 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 **Every other image is still refused.** The checksums are in the [README](https://github.com/sxdot/GT4-SpecII-Revisited/blob/main/README.md). They can all meet in the same lobbies, but a car that a patch adds or changes can only race when every player's disc has the same one.
 
+### Gran Turismo 7 style race display
+- **New option, off by default:** **Settings > Display > Race display** changes the race display to the style of Gran Turismo 7, with a leaderboard of names and live gaps. License tests, B-spec, replays and two-player races keep the original display
+
 ### Races of more than six cars
 - **The start list shows the whole field:** the page before a race used to stop at six cars, however many were racing. It now opens around your own place, and Up / Down, L1 / R1, the mouse wheel or a tap go through the rest
 - Arcade's race page shows every car's power in your own unit. The other cars' used to be PS under an HP heading
@@ -166,7 +169,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - Fixed tire spray with Vulkan, and lighting on Android and Quest
 - Fixed brake lamps on mod cars, and wheel highlights that glowed too much, with modern lighting
 
-**Thanks** to Matthew Pulsipher and the GT4 Revisited contributors, among them MrGarapablo, Alexun78, gtpdz, vlad-artyomov, Alejandro-Suarez and armagan.
+**Thanks** to FLA-FLAN for the Gran Turismo 7 style display, and to Matthew Pulsipher and the GT4 Revisited contributors, among them MrGarapablo, Alexun78, gtpdz, vlad-artyomov, Alejandro-Suarez and armagan.
 
 <!-- POST: end -->
 
@@ -186,7 +189,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 ### To do before publishing
 
 - [ ] Set the version in `CMakeLists.txt` (still 1.1.1)
-- [ ] Update the live relay (arch-build) to the one built from `main`: without it races of this version cannot be watched. It interrupts open lobbies, so only on sx's word
+- [x] (27 December) Update the live relay (arch-build) to the one built from `main`: without it races of this version cannot be watched. It interrupts open lobbies, so only on sx's word
 - [ ] Set the relays' `latest` and `min_online` to the new version
 - [ ] Check that the Watch button on gtmods.site opens a race with the release build
 

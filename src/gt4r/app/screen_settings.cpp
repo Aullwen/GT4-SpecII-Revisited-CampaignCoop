@@ -379,6 +379,7 @@ private:
         // ([video] thermal: the frame rate stepped down as the device warms and back up as it cools; app/app_thermal.cpp)
         rows_.choice("Thermal control", {"Automatic", "Off"}, !v.thermal, [set](size_t i) { set([&](auto& n) { n.thermal = i == 0; }); });
 #endif
+        rows_.choice("Race display", {"Original", "Gran Turismo 7 style"}, size_t(v.race_display), [set](size_t i) { set([&](auto& n) { n.race_display = i == 1 ? settings::RaceDisplay::Gt7 : settings::RaceDisplay::Original; }); });
         rows_.choice("Frame rate counter", {"Hidden", "Shown"}, v.show_fps, [set](size_t i) { set([&](auto& n) { n.show_fps = i == 1; }); });
         rows_.slider("Gamma", v.gamma, gt3r::render::kGammaMin, gt3r::render::kGammaMax, gt3r::render::kGammaStep,
                      [](float g) {
