@@ -164,7 +164,7 @@ void LobbyCarPicker::add_cars(menu::LobbyRows& rows, bool speeds) {
         const Entry& e = list_[i];
         menu::LobbyRow& r = rows.emplace_back();
         r.label = e.car->name, r.opens = e.garage < 0 && o_.colors;
-        float ps = float(cars_->display_ps(*e.car));
+        float ps = cars_->display_ps(*e.car);
         if (e.garage >= 0) {
             const CarPickerOptions::GarageCar& g = o_.garage[size_t(e.garage)];
             if (g.power_ps > 0) ps = g.power_ps; // (with its fraction: rounded once, in HP)
@@ -218,8 +218,8 @@ void LobbyCarPicker::find() {
     list_.clear();
     const std::string q = lower(query_);
     for (const CarCatalog::Car* c : allowed_) {
-        const int ps = cars_->display_ps(*c);
-        if (max_power_ && (ps <= 0 || float(ps) * 0.98619f > float(kPowers[max_power_]) + 0.5f)) continue;
+        const float ps = max_power_ ? cars_->display_ps(*c) : 0.0f;
+        if (max_power_ && (ps <= 0 || ps * 0.98619f > float(kPowers[max_power_]) + 0.5f)) continue;
         if (drive_ && c->drivetrain != kDrives[drive_]) continue;
         if (race_only_ && !c->race_car()) continue;
         if (!q.empty() && lower(c->name).find(q) == std::string::npos && lower(c->maker).find(q) == std::string::npos && lower(c->label).find(q) == std::string::npos) continue;
@@ -245,7 +245,7 @@ void LobbyCarPicker::sort_by_speed(std::vector<Entry>& cars, bool fastest_first)
         const float x = speed_of(a.car), y = speed_of(b.car);
         if ((x > 0) != (y > 0)) return x > 0;
         if (x != y) return fastest_first ? x > y : x < y;
-        const int p = cars_->display_ps(*a.car), q = cars_->display_ps(*b.car);
+        const float p = cars_->display_ps(*a.car), q = cars_->display_ps(*b.car);
         if (p != q) return fastest_first ? p > q : p < q;
         return a.car->name < b.car->name;
     });
@@ -370,7 +370,7 @@ const LobbyCarPicker::Car& LobbyCarPicker::car() {
     if (!c) return car_;
     car_.label = c->label, car_.name = c->name, car_.paint = paint;
     CarCatalog::Stats stats = cars_->stats(c->label);
-    float ps = cars_->display_ps(*c) > 0 ? float(cars_->display_ps(*c)) : stats.power_ps;
+    float ps = cars_->display_ps(*c);
     if (garage >= 0) { // as built
         const CarPickerOptions::GarageCar& g = o_.garage[size_t(garage)];
         if (g.power_ps > 0) ps = g.power_ps;

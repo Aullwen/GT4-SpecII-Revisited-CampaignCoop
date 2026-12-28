@@ -31,8 +31,9 @@ std::string limits_problem(const CarBuilder& builder, const CarChoice& c, const 
     if (const std::string why = builder.problem(c); !why.empty()) return why;
     if (limits.max_power) {
         const int ps = builder.power(c);
-        auto text = [&](int v) { return std::to_string(int(float(v) * unit)) + " " + unit_name; };
-        if (ps > int(limits.max_power)) return "the car has " + text(ps) + ": the host's limit is " + text(limits.max_power);
+        // (rounded as the cars' cards write it)
+        auto text = [&](float v) { return std::to_string(int(v * unit + 0.5f)) + " " + unit_name; };
+        if (ps > int(limits.max_power)) return "the car has " + text(builder.power_ps(c)) + ": the host's limit is " + text(limits.max_power);
     }
     if ((limits.tires & kAllTires) != kAllTires) {
         for (int k : builder.tires(c))
