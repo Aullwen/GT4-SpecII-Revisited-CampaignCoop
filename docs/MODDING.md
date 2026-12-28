@@ -951,6 +951,8 @@ beside the save, in `<save>.modevents`.
 
 ## Mod HUDs
 
+*(New after version 1.2.0, which cannot show them.)*
+
 A mod can bring a race display of its own: its layout, its pictures, its colors. Each one is an entry of
 **Settings > Display > Race display**, beside *Original* and *Gran Turismo 7 style*, so a player chooses it; installing the mod
 changes nothing by itself. It is drawn in the races the player drives alone on the screen, single player and online. License

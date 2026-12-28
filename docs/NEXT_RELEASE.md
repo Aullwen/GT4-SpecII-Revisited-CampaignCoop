@@ -10,6 +10,9 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 <!-- POST: start -->
 
+### Mods
+- **HUD mods:** a mod can bring its own race display, with its own layout, pictures and colors. Pick it in **Settings > Display > Race display**. The [modding guide](MODDING.md#mod-huds) explains how to make one, and there is an [example to start from](examples/club-racer-hud)
+
 <!-- POST: end -->
 
 ---
