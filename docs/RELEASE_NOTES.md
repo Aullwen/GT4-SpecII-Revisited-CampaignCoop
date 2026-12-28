@@ -111,6 +111,9 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - **New option, off by default:** **Settings > Display > Race display** changes the race display to the style of Gran Turismo 7, with a leaderboard of names and live gaps. License tests, B-spec, replays and two-player races keep the original display
 - In the driver's view, its tachometer follows each car's own rev range and shows the redline
 
+### HUD mods
+- **HUD mods:** a mod can bring its own race display, with its own layout, pictures and colors. Pick it in **Settings > Display > Race display**. The [modding guide](MODDING.md#mod-huds) explains how to make one, and there is an [example to start from](examples/club-racer-hud)
+
 ### Races of more than six cars
 - **The start list shows the whole field:** the page before a race used to stop at six cars, however many were racing. It now opens around your own place, and Up / Down, L1 / R1, the mouse wheel or a tap go through the rest
 - Arcade's race page shows every car's power in your own unit. The other cars' used to be PS under an HP heading
