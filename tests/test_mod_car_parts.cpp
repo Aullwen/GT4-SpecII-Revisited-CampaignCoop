@@ -6,6 +6,7 @@
 #include "gt4r/audio/car_sound.h"
 #include "gt4r/audio/mod_car_sound.h"
 #include "gt4r/formats/db/mod_cars.h"
+#include "gt4r/sim/car_spec.h"
 
 #include "formats/ps_adpcm.h"
 
@@ -249,4 +250,10 @@ TEST(mod_car_recording) {
         bad_bank = true;
     }
     CHECK(bad_bank);
+}
+
+// A supercharger's 225% start with a turbo's and an NA tune's: at most the byte's 255, never wrapped to a small one.
+TEST(power_parts_start_factor_does_not_wrap) {
+    CHECK(sim::scaled_start(100, 225) == 225 && sim::scaled_start(100, 86) == 86);
+    CHECK(sim::scaled_start(sim::scaled_start(100, 156), 225) == 255 && sim::scaled_start(255, 104) == 255);
 }

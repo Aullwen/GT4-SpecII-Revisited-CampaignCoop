@@ -375,8 +375,7 @@ The names to use, by the tune shop's pages:
   so `shop` must name them to sell them.
 - `stock` may name an NA tune, a turbo kit and a supercharger together (`stock = nat_2, tbk_3, spc_on`): the car comes with all
   of them and their power gains multiply. Naming only some of them takes the donor's other kits off; a turbo the donor has from the factory stays.
-- The tune shop still fits one of the three at a time, as the game's own page does: an owner who buys or refits one there loses
-  the others. To keep a combination, leave `nat_*`, `tbk_*` and `spc_on` out of `shop`.
+- The tune shop fits them together too: an owner who buys one keeps the others. The car's settings page takes each off.
 - With a `wtr_2` in `stock`, `wtr_1` is done already and is not sold.
 - `[drivetrain]`, `[raw.GEAR]` and the like write the standard part. If `stock` fits another gearbox, that one's own ratios are used.
 - Parts from `donor` keep that car's figures (springs and brakes are scaled with this car's weight), so choose a car of a

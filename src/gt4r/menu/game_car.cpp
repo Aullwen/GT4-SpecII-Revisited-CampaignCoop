@@ -320,7 +320,7 @@ void entry_from_record(Database& d, GarageEntry& e) {
     if (!e.record) return;
     s32 p, t, w;
     car_figures(d, *e.record, p, t, w);
-    e.power = u32(std::max(p, 0)) & 0x3FFFF, e.weight = u32(std::max(w, 0)) & 0x1FFF;
+    e.power = u32(std::clamp(p, 0, 0x3FFFF)), e.weight = u32(std::max(w, 0)) & 0x1FFF;
     e.paint = e.record->sheet(0)[0x18];
     e.odometer = e.record->odometer();
 }

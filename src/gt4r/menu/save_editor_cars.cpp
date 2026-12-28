@@ -337,7 +337,7 @@ void SaveEditor::fit_part(int slot, int type, int category) {
         if (kind(int_of(method(c, "getEquipedParts", {other}))) != kind(category)) method(c, "setParts", {other, Value::integer(category)});
         method(c, "syncWheel");
     } else {
-        // What goes together, as the tuning shop has it (a turbine kit takes the other aspirations' parts off, ...).
+        // What goes together, as the tuning shop has it (a front tire with its rear one, ...; the power parts go together: power_parts.h).
         if (category > 0) call(lookup("GTmodeProject::TuningApplyRoot::set_parts_consistent"), {c, t, Value::integer(category)});
         else method(c, "setParts", {t, Value::integer(category)});
     }

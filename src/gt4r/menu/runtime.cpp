@@ -13,6 +13,7 @@
 #include "gt4r/menu/logger.h"
 #include "gt4r/menu/arcade_online.h"
 #include "gt4r/menu/map_leaderboard.h"
+#include "gt4r/menu/power_parts.h"
 #include "gt4r/menu/title_page.h"
 #include "gt4r/menu/wide_page.h"
 
@@ -646,6 +647,7 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
         }
     }
     answer_photo_destination(*root_widget_);
+    stack_power_parts(*vm_);
     if (config_.map_leaderboard && name == "gtmode") add_map_leaderboard(*this, *root_widget_);
     if (name == "arcade") dress_title(*this, *root_widget_, config_.map_leaderboard, config_.title_rspec);
     if (network_adaptor && name == "arcade") reword_arcade_online(*project_, config_.language);

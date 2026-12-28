@@ -81,7 +81,12 @@ Finish any suspended race before you update: a suspended race only resumes in th
 ### Mod cars: parts and tuning
 - **Mod cars choose their own parts:** which ones they come with, which ones the tune shop sells and what those cost. Before, a mod car always had its donor car's parts
 - Parts can also come from a second donor car
-- **NA tuning, a turbo and a supercharger together:** a mod car can come with all three, and their power gains multiply. The tune shop still fits one at a time, so buying one there replaces the others
+- **NA tuning, a turbo and a supercharger together:** a mod car can come with all three, and their power gains multiply
+
+### Tuning: power parts add up
+- **NA tuning, a turbo and a supercharger now work together** on every car that can buy more than one of them, disc cars and mod cars alike. Before, fitting one took the others off, so the car only had the power of the last one
+- The tune shop shows the power of the whole combination before you buy. Take any of them off again on the car's settings page
+- Cars you already own keep the parts they have on. Fit the others again on the settings page
 
 ### Mod cars: exhaust smoke
 - **Smoke from the exhaust,** such as a diesel's black smoke. Mod makers choose the color, thickness, size and how much there is at idle
