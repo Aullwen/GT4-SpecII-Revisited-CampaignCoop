@@ -89,10 +89,10 @@ def slices(name, path, cuts):
     return [part("l", 0, a, -1, 0), part("m", a, b, -1, 2), part("r", b, 640, 1, 0)]
 
 
-def text(name, rect, string="", font="hc_20", align=3, col=INK, scale=None, state=None, shadow=False, hidden=False):
+def text(name, rect, string="", font="hc_20", align=3, col=INK, scale=None, state=None, shadow=False, hidden=False, tall=None):
     p = ['font string {"%s"}' % font, "align digit {%d}" % align, "text_color " + rgba(col)]
     if scale:
-        p += ["scale_x digit {%g}" % scale, "scale_y digit {%g}" % (1 if font == "hc_20" else scale)]
+        p += ["scale_x digit {%g}" % scale, "scale_y digit {%g}" % (tall or (1 if font == "hc_20" else scale))]
     if shadow:
         p += ["shadow digit {1}"]
     if string:
@@ -252,11 +252,11 @@ def car_info(y, w, step, more=0):
             wide(color("rule", (6, y + 23, inner, 1), (255, 255, 255, 70)), 0, more)]
     y += 26
     for i, name in enumerate(FACTS):
-        out += [text("lfact%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.66), wide(text("fact%d" % i, (56, y, w - 62, step), "", "hc_20", 5, WHITE, 0.66), 0, more)]
+        out += [text("lfact%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.72, tall=0.74), wide(text("fact%d" % i, (56, y, w - 62, step), "", "hc_20", 5, WHITE, 0.72, tall=0.74), 0, more)]
         y += step
     y += 2
     for i, name in enumerate(BARS):
-        out += [text("lbar%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.66), wide(color("sbar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (255, 255, 255, 45)), 0, more),
+        out += [text("lbar%d" % i, (6, y, 56, step), name, "hc_20", 3, (175, 175, 178), 0.72, tall=0.74), wide(color("sbar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (255, 255, 255, 45)), 0, more),
                 color("bar%d" % i, (58, y + step // 2 - 2, w - 64, 5), (226, 168, 36))]
         y += step
     return out
@@ -369,8 +369,8 @@ def card(i):
         wide(text("name", (6, 0, 88, 24), "", col=WHITE, scale=0.82), 0, share), wide(text("state", (92, 0, 50, 24), "", "hm_16", 5, PALE, 0.75), share),
         wide(picture("Card%dCar" % i, (3, 28, 141, 84)), share / 2), wide(text("none", (6, 160, 135, 20), "", "hm_16", 4, WHITE, 0.9), 0, share),
         wide(box("Info", (0, 114, 147, 182), car_info(0, 147, 15, share)), 0, share),
-        wide(text("paint", (6, 298, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.66), 0, share),
-        wide(text("aids", (6, 314, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.66), 0, share)], hidden=True), i * share - 1, share)
+        wide(text("paint", (6, 298, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.72, tall=0.74), 0, share),
+        wide(text("aids", (6, 314, 135, 16), "", "hc_20", 3, (225, 225, 225), 0.72, tall=0.74), 0, share)], hidden=True), i * share - 1, share)
 
 
 cards = page("Cards", [
