@@ -316,6 +316,9 @@ public:
     // The open disc's car database, read on first use; null when the disc has none (Prologue's is
     // read in Gran Turismo 4's layout: formats/db/specdb_prologue.h).
     db::SpecDb* db();
+    // The same, for what keeps it: a mod installed (another player's car, in a lobby) puts a new database in its place, and
+    // whoever still works with this one holds it until done.
+    std::shared_ptr<db::SpecDb> shared_db() { return db(), db_; }
     // The mod courses' pictures (menu/course_art.h); null without a database.
     menu::CourseArt* course_art();
     gt3r::InputManager& input() { return *input_; }
@@ -492,7 +495,7 @@ private:
     std::unique_ptr<Disc> disc_;
     std::unique_ptr<gt3r::Vfs> vfs_;
     race::CourseAhead course_ahead_; // (reads vfs_, builds for gpu_: forgotten before either goes or changes)
-    std::unique_ptr<db::SpecDb> db_;
+    std::shared_ptr<db::SpecDb> db_;
     std::unique_ptr<menu::CourseArt> course_art_; // (over db_: gone with it)
     std::unique_ptr<audio::AppSound> sound_; // (after audio_ and vfs_: gone before them)
     audio::YourMusic music_;                 // (its measuring reads vfs_: stopped before a disc goes)
