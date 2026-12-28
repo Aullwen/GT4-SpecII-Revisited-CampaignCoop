@@ -121,6 +121,8 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - Choosing a car in an online lobby no longer crashes the game after another player's mod car or track has downloaded
 - Garage cars can change color in an online lobby. The new color is for that lobby only, and your garage keeps the car's own
 - The original tachometer's needle and red zone line up with its numbers in Spec II. They were a little off for cars whose dial starts at 1 or 2
+- Android consoles on a dock: with Controller on Automatic, an external controller takes over when you connect it or press a button on it, and the built-in controls take over again when you disconnect it
+- Android: only the external controller rumbles while you play with it, not the console. Controllers can also rumble on Android 11 and older
 - Android: the on-screen keyboard shows on every phone. On some phones, typing a name or a number in the save editor gave a black screen
 - The Mercedes-Benz classics dealer no longer stops with an error at a car without a description
 - A race can be suspended with more than 256 mods installed, and in GT Mode with a Spec II save
