@@ -109,6 +109,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 ### Gran Turismo 7 style race display
 - **New option, off by default:** **Settings > Display > Race display** changes the race display to the style of Gran Turismo 7, with a leaderboard of names and live gaps. License tests, B-spec, replays and two-player races keep the original display
+- In the driver's view, its tachometer follows each car's own rev range and shows the redline
 
 ### Races of more than six cars
 - **The start list shows the whole field:** the page before a race used to stop at six cars, however many were racing. It now opens around your own place, and Up / Down, L1 / R1, the mouse wheel or a tap go through the rest
@@ -118,6 +119,8 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 ### Fixes
 - Garage cars show the same horsepower in GT Mode's garage, the online lobby and its car picker. An S2000 LM of 545 HP was shown as 553 HP or 544 HP
 - Choosing a car in an online lobby no longer crashes the game after another player's mod car or track has downloaded
+- Garage cars can change color in an online lobby. The new color is for that lobby only, and your garage keeps the car's own
+- The original tachometer's needle and red zone line up with its numbers in Spec II. They were a little off for cars whose dial starts at 1 or 2
 - Android: the on-screen keyboard shows on every phone. On some phones, typing a name or a number in the save editor gave a black screen
 - The Mercedes-Benz classics dealer no longer stops with an error at a car without a description
 - A race can be suspended with more than 256 mods installed, and in GT Mode with a Spec II save
