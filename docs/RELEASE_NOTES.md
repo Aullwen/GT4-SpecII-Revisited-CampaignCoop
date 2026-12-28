@@ -118,6 +118,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 
 ### Fixes
 - Garage cars show the same horsepower in GT Mode's garage, the online lobby and its car picker. An S2000 LM of 545 HP was shown as 553 HP or 544 HP
+- The online car picker shows each car's real horsepower, the same as the players' cards and the power limit. It used to show the catalog's, which could be far off: 600 HP for a CLK-LM that makes 786. Garage cars count their engine's and oil's condition
 - Choosing a car in an online lobby no longer crashes the game after another player's mod car or track has downloaded
 - Garage cars can change color in an online lobby. The new color is for that lobby only, and your garage keeps the car's own
 - The original tachometer's needle and red zone line up with its numbers in Spec II. They were a little off for cars whose dial starts at 1 or 2

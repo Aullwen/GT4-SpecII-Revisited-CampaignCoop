@@ -379,6 +379,7 @@ private:
         net::Lobby& l = net::lobby();
         if (!replay_open_ && watch_frame()) return; // (a race asked to be watched waits for a replay's end)
         l.poll(); // (its events come to session_event through Lobby::observe)
+        if (cars_) cars_->warm(1500); // (the car picker's figures, before it is opened)
         if (courses_mods_ != app_.mods_generation() && app_.db() && app_.vfs()) add_mod_courses(courses_); // (a course came from the host)
         if (l.closed()) {
             l.end();
@@ -1924,15 +1925,9 @@ private:
             LOG_WARN("Online: the garage car %s's figures as built could not be worked out (power %.1f, weight %d): the stock car's shown",
                      c.label.c_str(), double(power), weight);
         if ((!power || !weight) && cars_) {
-            // Stock fallback: the catalogued figure the picker shows (display_ps), not the showroom
-            // peak, which can differ sharply (CLK-LM: ~608 PS catalogued, 797 PS showroom). The
-            // showroom figure only when the disc catalogues none (the 1886 cars).
-            if (!power) power = float(cars_->display_ps(c.label));
-            if (!power || !weight) {
-                const CarCatalog::Stats s = cars_->stats(c.label);
-                if (!power) power = s.power_ps;
-                if (!weight) weight = int(std::lround(s.weight_kg));
-            }
+            // The stock car's, as the picker shows them.
+            if (!power) power = cars_->display_ps(c.label);
+            if (!weight) weight = int(std::lround(cars_->stats(c.label).weight_kg));
         }
         if (figures_.size() > 64) figures_.clear();
         return figures_[key] = {power, weight};
