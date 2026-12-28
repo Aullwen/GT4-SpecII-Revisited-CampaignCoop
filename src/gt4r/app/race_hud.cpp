@@ -554,6 +554,79 @@ struct RaceHud::Impl {
             if (y > 300) break;
         }
     }
+    // The part of a glyph's cell that is drawn on, as shares of the cell.
+    struct Ink {
+        float x0 = 0, y0 = 0, x1 = 1, y1 = 1;
+    };
+    std::map<std::tuple<const gt3r::text::LatinFont*, int, u32>, Ink> inks;
+    const Ink& glyph_ink(const menu::PlacedGlyph& g, int variant) {
+        const auto [it, first] = inks.try_emplace({g.font, variant, u32(g.sx) << 16 | g.sy});
+        if (!first) return it->second;
+        const gt3r::Tex1::Image& img = menu::shown_atlas(*g.font, variant);
+        SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
+        scale_to_atlas(src, *g.font, variant);
+        const int left = int(src.x), top = int(src.y), w = int(src.w), h = int(src.h);
+        if (w <= 0 || h <= 0 || left + w > int(img.width) || top + h > int(img.height)) return it->second;
+        int x0 = w, y0 = h, x1 = 0, y1 = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                if (reinterpret_cast<const u8*>(&img.rgba[(size_t(top + y) * img.width + size_t(left + x))])[3] >= 96)
+                    x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x + 1), y1 = std::max(y1, y + 1);
+        if (x1 > x0 && y1 > y0) it->second = {float(x0) / float(w), float(y0) / float(h), float(x1) / float(w), float(y1) / float(h)};
+        return it->second;
+    }
+    // A number of a dial: every digit `height` high, whatever the font's cells leave round them. Its place is not taken to whole
+    // pixels as the program's texts are (draw_text), so that the numbers of a ring all sit alike.
+    struct DialNumber {
+        menu::TextLayout lay;
+        float middle_x = 0, middle_y = 0; // of what is drawn, in the layout
+        float sx = 1, sy = 1;             // canvas units for one of the layout's
+        float w = 0, h = 0;               // on the canvas
+    };
+    DialNumber dial_number(const FontSpec& f, const std::string& text, float height, float squeeze) {
+        DialNumber n;
+        if (!f.font) return n;
+        const auto box = [&](const menu::TextLayout& lay) {
+            DisplayRect b{1e9f, 1e9f, -1e9f, -1e9f}; // (w, h: the right and the bottom for now)
+            for (const menu::PlacedGlyph& g : lay.glyphs) {
+                if (!g.font || !g.sw || !g.sh) continue;
+                const Ink& ink = glyph_ink(g, f.variant);
+                b.x = std::min(b.x, g.x + g.w * ink.x0), b.w = std::max(b.w, g.x + g.w * ink.x1);
+                b.y = std::min(b.y, g.y + g.h * ink.y0), b.h = std::max(b.h, g.y + g.h * ink.y1);
+            }
+            return b;
+        };
+        const DisplayRect zero = box(layout_line(f, "0")); // (every number's height and middle line)
+        n.lay = layout_line(f, text);
+        const DisplayRect b = box(n.lay);
+        if (zero.h <= zero.y || b.w <= b.x) return n.lay.glyphs.clear(), n;
+        n.sy = height / (zero.h - zero.y), n.sx = n.sy * (448.0f / 480.0f) * squeeze; // (a frame of 448 lines on the canvas' 480)
+        n.middle_x = (b.x + b.w) / 2, n.middle_y = (zero.y + zero.h) / 2;
+        n.w = (b.w - b.x) * n.sx, n.h = height;
+        return n;
+    }
+    void draw_dial_number(const FontSpec& f, const DialNumber& n, float cx, float cy, u32 color, float opacity) {
+        const Rgba8 c = text_color(color, opacity);
+        const shape::Anchor anchor(to_ui(cx, 0).x);
+        for (const menu::PlacedGlyph& g : n.lay.glyphs) {
+            if (!g.font || !g.sw || !g.sh) continue;
+            SDL_Texture*& atlas = atlases[{g.font, f.variant}];
+            if (!atlas) atlas = make_texture(menu::shown_atlas(*g.font, f.variant));
+            if (!atlas) continue;
+            SDL_FRect src{float(g.sx), float(g.sy), float(g.sw), float(g.sh)};
+            scale_to_atlas(src, *g.font, f.variant);
+            SDL_SetTextureColorMod(atlas, c.r, c.g, c.b);
+            SDL_SetTextureAlphaMod(atlas, c.a);
+            const SDL_FRect dst = to_ui({cx + (g.x - n.middle_x) * n.sx, cy + (g.y - n.middle_y) * n.sy, g.w * n.sx, g.h * n.sy});
+            shape::render_texture(r, atlas, &src, &dst);
+        }
+    }
+    // How far a number's middle lies inside the ring its outer edge touches, toward `d` (a unit's way from the dial's middle):
+    // between its box's reach and the oval's in it, as digits have round corners.
+    static float dial_number_reach(const DialNumber& n, const SDL_FPoint& d) {
+        const float a = std::fabs(d.x) * n.w / 2, b = std::fabs(d.y) * n.h / 2;
+        return (a + b + std::hypot(a, b)) / 2;
+    }
     void gt7_dial(const HudState& s, float cx, float cy, float radius, float value, float min, float max,
                   float a0, float a1, float step, bool red_ring, float red_from, const char* unit, int divide) {
         const float o = s.opacity;
@@ -574,18 +647,21 @@ struct RaceHud::Impl {
             v.insert(v.end(), {q[0], q[1], q[2], q[0], q[2], q[3]});
         }
         triangles(v);
+        const FontSpec numbers = font("hm_16", 100, 1);
         for (float val = min; val <= max + 0.01f; val += step) {
             const SDL_FPoint d = dir(angle_of(val));
-            const SDL_FPoint n{-d.y, d.x};
+            const SDL_FPoint across{-d.y, d.x};
             const float tx = cx + d.x * (radius - 7), ty = cy + d.y * (radius - 7);
-            triangles({vertex(tx - n.x, ty - n.y, 255, 255, 255, o), vertex(tx + n.x, ty + n.y, 255, 255, 255, o),
+            triangles({vertex(tx - across.x, ty - across.y, 255, 255, 255, o), vertex(tx + across.x, ty + across.y, 255, 255, 255, o),
                        vertex(cx + d.x * radius, cy + d.y * radius, 255, 255, 255, o)});
             char buf[16];
             std::snprintf(buf, sizeof buf, "%d", int(std::lround(val)) / divide);
-            draw_text(font("hm_16", 78, 1), cx + d.x * (radius - 17), cy + d.y * (radius - 17) + 4, kCentered,
-                      kGt7White, o, buf);
+            // (every number the same size, its edge the same way in from the marks)
+            const DialNumber n = dial_number(numbers, buf, 7.4f, 0.88f);
+            const float at = radius - 7 - 3 - dial_number_reach(n, d);
+            draw_dial_number(numbers, n, cx + d.x * at, cy + d.y * at, kGt7White, o);
         }
-        draw_text(font("hm_16", 72, 1), cx, cy - radius * 0.32f, kCentered, kTextGray, o, unit);
+        draw_text(font("hm_16", 60, 1), cx, cy + 22, kCentered, kTextGray, o, unit); // (under the needle's middle, clear of the numbers)
         const SDL_FPoint d = dir(race::needle_angle(value, min, max, a0, a1));
         const SDL_FPoint n{-d.y, d.x};
         triangles({vertex(cx - d.x * radius * 0.18f - n.x * 2, cy - d.y * radius * 0.18f - n.y * 2, 232, 0, 18, o),
