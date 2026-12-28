@@ -1976,7 +1976,8 @@ private:
         if (view_back(m)) return back_to_lobby(kViewCars);
         if (m.horizontal() || m.pressed(PadButton::L1) || m.pressed(PadButton::R1)) return open_page(Page::ViewTrack);
         const int count = int(view_entries().size());
-        const int pages = std::max(1, (count + 5) / 6);
+        const int page = face_ ? kFaceCards : 6; // (run for the script's page too, which has fewer cards)
+        const int pages = std::max(1, (count + page - 1) / page);
         view_top_ = std::clamp(view_top_ + m.vertical(), 0, pages - 1);
     }
     void render_view_cars(Ui& ui) {
