@@ -229,8 +229,9 @@ std::vector<std::string> merged_favorites(const gt3r::IniDocument& config, const
 struct CarCatalog::Impl {
     std::unique_ptr<menu::SaveEditor> editor; // (a new game's: its natives name the makers and the colors)
     std::map<std::string, int> paint_count;    // Prologue's: the database's count of each car's paints
-    // The preview panel's figures (stats()): the disc's program and the showroom built on its database. The
-    // catalog is kept only while this disc is open, so the database reference stays the app's own.
+    // The preview panel's figures (stats()): the disc's program and the showroom built on its database,
+    // which the catalog holds: a mod installed while a lobby or a picker has the catalog replaces the app's.
+    std::shared_ptr<db::SpecDb> db;
     std::unique_ptr<sim::Program> program;
     std::unique_ptr<sim::Showroom> showroom;
 };
@@ -260,10 +261,11 @@ std::shared_ptr<CarCatalog> CarCatalog::of(App& app) {
     static std::shared_ptr<CarCatalog> kept;
     if (kept && disc == app.disc() && mods == app.mods_generation()) return kept;
     kept.reset(), disc = app.disc(), mods = app.mods_generation();
-    db::SpecDb* sdb = app.db();
+    const std::shared_ptr<db::SpecDb> sdb = app.shared_db();
     if (!sdb || !app.vfs()) throw FormatError("This disc's cars are not read yet.");
     std::shared_ptr<CarCatalog> c(new CarCatalog);
     c->impl_ = std::make_unique<Impl>();
+    c->impl_->db = sdb;
     if (!sdb->prologue()) {
         gt3r::Vfs* vfs = app.vfs();
         c->impl_->editor = std::make_unique<menu::SaveEditor>([vfs](const std::string& path) { return vfs->read(path); }, menus_config(app, "boot"));

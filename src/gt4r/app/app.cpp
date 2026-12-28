@@ -637,7 +637,7 @@ db::SpecDb* App::db() {
         race::set_livery_chips(nullptr);
         gt3r::race::set_custom_paints(std::make_shared<gt3r::race::CustomPaints>());
         try {
-            db_ = std::make_unique<db::SpecDb>([vfs](const std::string& path) { return vfs->read(path); },
+            db_ = std::make_shared<db::SpecDb>([vfs](const std::string& path) { return vfs->read(path); },
                                                [vfs](const std::string& dir) { return vfs->list_dir(dir); });
             if (disc_ && disc_->info().game == Game::GT4) try { // (a mod car's maker by its name: the program's makers)
                     const std::shared_ptr<const gt3r::CoreImage> image = disc_->program_image();

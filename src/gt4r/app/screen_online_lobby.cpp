@@ -1506,6 +1506,11 @@ private:
     }
     // The car picker: the menu pages' while they are up, else the app's own page.
     void show_picker(CarPickerOptions options, std::function<void(const PickedCar&)> chosen) {
+        try {
+            cars_ = CarCatalog::of(app_); // (kept while the mods stay as they are; another player's mod car may have come since)
+        } catch (const std::exception& e) {
+            LOG_WARN("Online: the cars: %s", e.what());
+        }
         if (face_) picker_ = std::make_unique<LobbyCarPicker>(app_, cars_, std::move(options), std::move(chosen)), picker_page_ = page();
         else app_.push(make_car_picker(app_, cars_, std::move(options), std::move(chosen)));
     }
