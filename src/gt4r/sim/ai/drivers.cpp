@@ -2117,7 +2117,7 @@ bool Field::smart_drive(Driver& d) {
         return false;
     }
     PaceSelf self;
-    self.car = d.car, self.dt = c.dt, self.yaw_rate = c.yaw_rate, self.yaw_gain = d.p.yaw_gain;
+    self.car = d.car, self.dt = c.dt, self.yaw_rate = c.yaw_rate;
     self.hx = -gt3r::ee::sin(c.heading), self.hy = gt3r::ee::cos(c.heading);
     self.first_gear = c.gear < 2;
     self.wall = session_->state(d.car).wall_hit > 0;

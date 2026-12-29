@@ -5,8 +5,6 @@
 #include "base/ee_math.h"
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
 #include <map>
 
 namespace gt4r::sim::ai {
@@ -21,22 +19,6 @@ const F kStep = F(2.0f); // metres between the line's points
 
 F clampf(F v, F lo, F hi) { return v < lo ? lo : hi < v ? hi : v; }
 F sqr(F v) { return v * v; }
-// (dev: GT4R_PACE_K="n=value,...")
-float knob(int n, float def) {
-    static const std::map<int, float> k = [] {
-        std::map<int, float> m;
-        for (const char* e = std::getenv("GT4R_PACE_K"); e && *e;) {
-            int i = 0; float v = 0; int used = 0;
-            if (std::sscanf(e, "%d=%f%n", &i, &v, &used) != 2) break;
-            m[i] = v, e += used;
-            if (*e == ',') ++e;
-        }
-        return m;
-    }();
-    const auto it = k.find(n);
-    return it == k.end() ? def : it->second;
-}
-
 // The model's cornering grip at speed v (m/s^2).
 F lat_at(const PaceModel& m, F v) { return m.lat * (kOne + m.lat_k * v * v); }
 
@@ -143,7 +125,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
     };
     for (size_t i = 0; i < m; ++i) {
         const F k = ee::abs(turn(i, 4)) / (kStep * F(4.0f));
-        const F most = ee::min(F(knob(20, 6.0f)), F(0.35f) / ee::max(k, F(0.001f)));
+        const F most = ee::min(F(6.0f), F(0.35f) / ee::max(k, F(0.001f)));
         if (lo[i] <= kZero) lo[i] = ee::max(lo[i], -most); // (a point out of the corridor goes back into it at once)
         if (kZero <= hi[i]) hi[i] = ee::min(hi[i], most);
     }
@@ -160,12 +142,12 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
         // (accelerated: the gradient taken at a point carried on past the last step, Nesterov's way; bounds enforced each step)
         std::vector<F> t(q), dd(q), yy(q), e(q);
         for (size_t k = 0; k < q; ++k) dd[k] = yy[k] = d[k * stride], t[k] = clampf(turn(k * stride, stride), F(-1.4f), F(1.4f));
-        const F rate = F(knob(11, 0.05f));
+        const F rate = F(0.05f);
         // (the length's share, whose gradient is the line's bend: more where the road turns tightly, where the time a wider line
         // takes to go round outweighs its speed)
         const F h = kStep * ee::int_to_f(s32(stride));
         std::vector<F> shorter(q);
-        for (size_t k = 0; k < q; ++k) shorter[k] = ee::min((F(knob(22, 0.0f)) + F(knob(26, 1.5f)) * bend[k * stride]) * h * h, F(3.0f));
+        for (size_t k = 0; k < q; ++k) shorter[k] = ee::min(F(1.5f) * bend[k * stride] * h * h, F(3.0f));
         for (int it = 0; it < iters; ++it) {
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q;
@@ -191,7 +173,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
             }
         }
     };
-    for (size_t stride = size_t(knob(21, 16)); stride >= 1; stride /= 2) solve(stride, int(knob(10, 300)));
+    for (size_t stride = 16; stride >= 1; stride /= 2) solve(stride, 300);
     for (size_t i = 0; i < m; ++i) xs[i] = xs[i] + nx[i] * d[i], ys[i] = ys[i] + ny[i] * d[i];
     resample(xs, ys);
 }
@@ -201,7 +183,6 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
 PacePath pace_path(std::vector<F> xs, std::vector<F> ys, F h0, F lap, const PaceRoad& road, F clear, F edge, int passes) {
     PacePath out;
     if (xs.size() < 64 || xs.size() != ys.size()) return out;
-    edge = F(knob(0, edge.host())), clear = F(knob(1, clear.host())), passes = int(knob(18, float(passes)));
     out.lap = lap;
     resample(xs, ys);
     auto smooth = [&](int times) {
@@ -261,7 +242,7 @@ PacePath pace_path(std::vector<F> xs, std::vector<F> ys, F h0, F lap, const Pace
         }
     };
     for (int r = 0; r < std::max(passes, 1); ++r) racing_line(xs, ys, road, h0, edge, clear, wall_gaps);
-    smooth(int(knob(19, 2)));
+    smooth(2);
     const size_t m = xs.size();
     if (m < 32) return out;
     // Off the walls: each point's nearest wall on either side (within 12 m), and the shift that leaves `clear` to it.
@@ -807,7 +788,7 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
     for (s32 k = 0; k <= ahead; ++k) kff = kff + path.p[path.wrap(s64(i0) + k)].kappa;
     kff = kff / ee::int_to_f(ahead + 1);
     kff = kff * clampf(kOne + kff * st.off, F(0.5f), F(2.0f)); // (a line beside the path: tighter on the inside)
-    F look = av * F(knob(14, 0.9f));
+    F look = av * F(0.9f);
     if (look < F(6.0f)) look = F(6.0f);
     // (and a slow integral of the offset: a corner taken a little inside or wide all the way round)
     st.e_i = clampf(st.e_i + e_r * c.dt, F(-3.0f), F(3.0f));
@@ -823,12 +804,12 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
     const F cap = lat_at(prof.m, av);
     // The share of the front's grip that turns the car so (ours: Race Edition's slip angle in proportion to it does not do for
     // Gran Turismo 4's tires, which have 80 % of their grip at a sixth of the peak's angle), and the slip angle that gives it.
-    const F ff = clampf(av * av * kdes / (cap * F(knob(23, 1.15f))), F(-1.1f), F(1.1f));
+    const F ff = clampf(av * av * kdes / (cap * F(1.15f)), F(-1.1f), F(1.1f));
     const F yerr = rdes - c.yaw_rate;
-    st.share_i = clampf(st.share_i + yerr * c.dt * F(knob(25, 1.5f)), F(-0.3f), F(0.3f));
-    const F share = ff + st.share_i + yerr * F(knob(24, 1.0f));
+    st.share_i = clampf(st.share_i + yerr * c.dt * F(1.5f), F(-0.3f), F(0.3f));
+    const F share = ff + st.share_i + yerr * F(1.0f);
     const F want = ee::abs(share);
-    const F amax = F(knob(12, 0.9f)), at = ee::min(want, amax) * F(10.0f);
+    const F amax = F(0.9f), at = ee::min(want, amax) * F(10.0f);
     const s32 cell = std::min(ee::to_int(at), 9);
     F alpha = c.slip_at[size_t(cell)] + (c.slip_at[size_t(cell) + 1] - c.slip_at[size_t(cell)]) * (at - ee::int_to_f(cell));
     if (share < kZero) alpha = -alpha;
@@ -926,22 +907,14 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
 
     // Practice: what this point saw. Over the limit: wide of the line on the corner's outside (or far off it either way),
     // the rear tires past their peak (the car sliding), the fronts well past theirs (ploughing on), still too fast for the
-    // plan while braking hard, a wall. The grip used: the most of the axles' slip angles over their peaks.
+    // plan while braking hard, a wall. The grip used: the most of the axles', by their tires' curves.
     if (practice && i0 < st.seen.size()) {
         const F fs = c.slip_front / apeak, rs = c.slip_rear / c.peak_rear;
         const F outside = p0.kappa < kZero ? e : -e; // (left turn: the outside is right, e < 0)
         u8 f = 2;
-        const bool w[6] = {F(knob(7, 1.0f)) < outside && F(0.004f) < ee::abs(p0.kappa), F(2.0f) < ee::abs(e),
-                           F(knob(8, 1.25f)) < rs && F(15.0f) < av, F(knob(9, 1.5f)) < fs && F(15.0f) < av,
-                           c.wall, F(3.0f) < -ev && F(0.9f) < brk};
-        for (size_t k = 0; k < 6; ++k)
-            if (w[k]) f |= 1;
-        static const bool log = std::getenv("GT4R_PACE_STEPS") != nullptr; // (dev)
-        if (log && (f & 1 || i0 % 8 == 0) && st.used[i0] == kZero)
-            std::fprintf(stderr, "step lap %d s %.1f i %zu v %.1f plan %.1f k %+.4f e %+.2f psi %+.3f yaw %+.3f want %+.3f fs %.2f rs %.2f thr %.2f brk %.2f why %d%d%d%d%d%d room %.1f %.1f\n", me.lap,
-                         double(me.course.host()), i0, double(v.host()) * 3.6, double(prof.v[i0].host()) * 3.6, double(p0.kappa.host()), double(e.host()), double(psi.host()),
-                         double(c.yaw_rate.host()), double(rdes.host()), double(fs.host()), double(rs.host()), double(thr.host()), double(brk.host()), w[0], w[1], w[2], w[3], w[4], w[5],
-                         double(p0.room_l.host()), double(p0.room_r.host()));
+        if ((kOne < outside && F(0.004f) < ee::abs(p0.kappa)) || F(2.0f) < ee::abs(e) || (F(1.25f) < rs && F(15.0f) < av) ||
+            (F(1.5f) < fs && F(15.0f) < av) || c.wall || (F(3.0f) < -ev && F(0.9f) < brk))
+            f |= 1;
         st.seen[i0] |= f;
         const F u = ee::max(c.used_front, c.used_rear);
         if (st.used[i0] < u) st.used[i0] = u;
@@ -990,7 +963,7 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
         // down 4 % here, tapering over the 40 m before it (where the car came in too fast)
         for (s64 k = 0; k <= 20; ++k) {
             const size_t j = path.wrap(s64(i) - k);
-            const F cut = kOne - F(knob(6, 0.04f)) * (kOne - ee::int_to_f(s32(k)) * F(0.04f));
+            const F cut = kOne - F(0.04f) * (kOne - ee::int_to_f(s32(k)) * F(0.04f));
             if (cut < mult[j]) mult[j] = cut;
             // (and not raised past halfway to where it went over again)
             st.most[j] = ee::min(st.most[j], prof.scale[j] * (kOne + cut) * kHalf);
@@ -1008,8 +981,8 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
             if (st.seen[j] & 1) all = false;
         }
         if (!all) continue;
-        if (most < F(knob(4, 0.88f))) mult[i] = F(knob(2, 1.025f));
-        else if (most < F(knob(5, 0.97f))) mult[i] = F(knob(3, 1.008f));
+        if (most < F(0.88f)) mult[i] = F(1.025f);
+        else if (most < F(0.97f)) mult[i] = F(1.008f);
     }
     for (size_t i = 0; i < n; ++i) prof.scale[i] = clampf(prof.scale[i] * mult[i], F(0.55f), ee::max(F(0.55f), st.most[i]));
     pace_keep_off(path, prof, st);

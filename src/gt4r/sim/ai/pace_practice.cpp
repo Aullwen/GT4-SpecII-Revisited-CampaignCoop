@@ -4,8 +4,6 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <mutex>
@@ -91,11 +89,10 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     // A first part learns the speeds; a second, from the best lap's plan, keeps the car off the kerbs and edges that lap met;
     // then the quickest plans, one eased a little and one running wide onto the long straights drive two laps each as they are,
     // and the best pair decides. On a long lap each part is shorter: about 20 minutes of driving in all.
-    static const double budget = std::getenv("GT4R_PACE_BUDGET") ? std::atof(std::getenv("GT4R_PACE_BUDGET")) : 1200; // (dev)
+    const double budget = 1200;
     const double lap_guess = double(path.lap.host()) / 35.0;
     const int whole = std::clamp(int(budget / lap_guess), 8, 28);
-    static const int f0 = std::getenv("GT4R_PACE_FIRST") ? std::atoi(std::getenv("GT4R_PACE_FIRST")) : 12, s0 = std::getenv("GT4R_PACE_SECOND") ? std::atoi(std::getenv("GT4R_PACE_SECOND")) : 8; // (dev)
-    const int first = std::max(4, whole * f0 / 28), second = whole * s0 / 28, keep = whole >= 20 ? 2 : 1;
+    const int first = std::max(4, whole * 12 / 28), second = whole * 8 / 28, keep = whole >= 20 ? 2 : 1;
     std::vector<std::pair<double, PaceProfile>> tops; // (the quickest first)
     std::vector<s8> best_hit;
     double best_score = 1e30;
@@ -107,7 +104,6 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     std::vector<race::CarInput> in(1);
     int lap = session.cars()[0].lap;
     const double limit = std::max(budget * 2, double(path.lap.host()) / 5.0 * 4);
-    static const bool log = std::getenv("GT4R_PACE_LOG") != nullptr; // (dev)
     // Each corner's best attempt: the lap cut in stretches at the plan's fastest points, each stretch's time a lap, and the plan
     // that drove it quickest (with 0.03 s for every point over the limit).
     std::vector<size_t> cuts;
@@ -172,7 +168,6 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
         int over = 0, off = 0;
         for (u8 f : st.seen) over += f & 1;
         for (s8 h : st.hit) off += h == 2 || h == -2;
-        if (log) std::fprintf(stderr, "practice lap %d%s: %.2f s, %d over, %d off\n", done, trial_laps >= 0 ? " trial" : part2 >= 0 ? " second" : "", seconds, over, off);
         if (trial_laps >= 0) {
             trial_score += seconds + 0.02 * (over + off);
             ++done, forget();

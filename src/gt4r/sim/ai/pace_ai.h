@@ -149,7 +149,6 @@ struct PaceSelf {
     size_t car = 0;
     F hx, hy;               // where it points (unit)
     F yaw_rate, dt;
-    F yaw_gain;             // the driver's own (Params::yaw_gain)
     F steer_dir;            // the steered wheels' mean direction of travel against the body (rad)
     F peak_front, peak_rear;// the slip angles their tires grip most at
     F slip_front, slip_rear;// and the mean ones they have
