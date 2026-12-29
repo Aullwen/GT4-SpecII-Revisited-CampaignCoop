@@ -2139,6 +2139,26 @@ bool Field::smart_drive(Driver& d) {
     if (rear) self.peak_rear = self.peak_rear / int_f(rear), self.slip_rear = self.slip_rear / int_f(rear);
     else self.peak_rear = self.peak_front;
     self.wear = worn / int_f(wheels);
+    // The tires' sideways grip by their slip angle (curve A up to its peak), read back.
+    const auto curve = [&](int w) -> const ex::Table<8>& { return rules::tire_record(session_->extra(d.car).tires, d.lay, w, u8(c.w[size_t(w)].surface % 24)).curve_a; };
+    int fw = -1, rw = -1;
+    for (int w = 0; w < int(d.lay_raw[1]) && w < 4; ++w) (gt3r::s8(d.lay_raw[0x3C + size_t(w)]) > 0 ? fw : rw) = w;
+    if (rw < 0) rw = fw;
+    const auto share = [&](int w, F slip, F peak) { return peak <= slip ? kOne : rules::table(curve(w), slip) / rules::table(curve(w), peak); };
+    self.used_front = share(fw, self.slip_front, self.peak_front), self.used_rear = share(rw, self.slip_rear, self.peak_rear);
+    {
+        F was, at;
+        size_t k = 1;
+        for (int i = 1; i <= 32 && k < self.slip_at.size(); ++i) {
+            const F x = self.peak_front * int_f(i) / int_f(32), now = share(fw, x, self.peak_front);
+            for (; k < self.slip_at.size() && int_f(s32(k)) <= now * int_f(10); ++k) {
+                const F u = was < now ? (int_f(s32(k)) / int_f(10) - was) / (now - was) : kOne;
+                self.slip_at[k] = at + (x - at) * u;
+            }
+            was = now, at = x;
+        }
+        for (; k < self.slip_at.size(); ++k) self.slip_at[k] = self.peak_front;
+    }
     std::vector<PaceOther> cars(session_->size());
     for (size_t i = 0; i < cars.size(); ++i) {
         const ex::Car& o = session_->record(i);

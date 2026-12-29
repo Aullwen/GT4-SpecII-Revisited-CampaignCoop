@@ -810,14 +810,17 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
     const F rdes = av * kdes;
     const F apeak = c.peak_front;
     const F cap = lat_at(prof.m, av);
-    F aff = apeak * F(knob(13, 0.85f)) * clampf(av * av * kdes / cap, F(-1.2f), F(1.2f));
+    // The share of the front's grip that turns the car so (ours: Race Edition's slip angle in proportion to it does not do for
+    // Gran Turismo 4's tires, which have 80 % of their grip at a sixth of the peak's angle), and the slip angle that gives it.
+    const F ff = clampf(av * av * kdes / (cap * F(knob(23, 1.15f))), F(-1.1f), F(1.1f));
     const F yerr = rdes - c.yaw_rate;
-    const F ilim = apeak * F(0.5f);
-    st.alpha_i = clampf(st.alpha_i + yerr * c.dt * F(0.5f), -ilim, ilim);
-    F alpha = aff + st.alpha_i + yerr * c.yaw_gain * F(0.1f);
-    const F want = ee::abs(alpha);
-    const F amax = apeak * F(knob(12, 0.95f));
-    alpha = clampf(alpha, -amax, amax);
+    st.share_i = clampf(st.share_i + yerr * c.dt * F(knob(25, 1.5f)), F(-0.3f), F(0.3f));
+    const F share = ff + st.share_i + yerr * F(knob(24, 1.0f));
+    const F want = ee::abs(share);
+    const F amax = F(knob(12, 0.97f)), at = ee::min(want, amax) * F(10.0f);
+    const s32 cell = std::min(ee::to_int(at), 9);
+    F alpha = c.slip_at[size_t(cell)] + (c.slip_at[size_t(cell) + 1] - c.slip_at[size_t(cell)]) * (at - ee::int_to_f(cell));
+    if (share < kZero) alpha = -alpha;
     F target = alpha + c.steer_dir;
     const F lock = F(0.785398f);
     target = clampf(target, -lock, lock);
@@ -929,7 +932,7 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
                          double(c.yaw_rate.host()), double(rdes.host()), double(fs.host()), double(rs.host()), double(thr.host()), double(brk.host()), w[0], w[1], w[2], w[3], w[4], w[5],
                          double(p0.room_l.host()), double(p0.room_r.host()));
         st.seen[i0] |= f;
-        const F u = fs < rs ? rs : fs;
+        const F u = ee::max(c.used_front, c.used_rear);
         if (st.used[i0] < u) st.used[i0] = u;
         if (!st.hit.empty()) {
             // A kerb struck the car (1 on its left, -1 on its right): far more speed lost in the step than its brakes can
@@ -991,8 +994,8 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
             if (st.seen[j] & 1) all = false;
         }
         if (!all) continue;
-        if (most < F(knob(4, 0.75f))) mult[i] = F(knob(2, 1.025f));
-        else if (most < F(knob(5, 0.92f))) mult[i] = F(knob(3, 1.008f));
+        if (most < F(knob(4, 0.88f))) mult[i] = F(knob(2, 1.025f));
+        else if (most < F(knob(5, 0.97f))) mult[i] = F(knob(3, 1.008f));
     }
     for (size_t i = 0; i < n; ++i) prof.scale[i] = clampf(prof.scale[i] * mult[i], F(0.55f), F(1.6f));
     pace_keep_off(path, prof, st);

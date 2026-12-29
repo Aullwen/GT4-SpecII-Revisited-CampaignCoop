@@ -5,7 +5,7 @@
 //
 // The driver follows a racing line of its own (the least curving line the road and its walls leave room for) at speeds planned
 // for the whole lap from what the car can do: its grip, its braking, and what it learned in practice laps before the race
-// (pace_practice.h). It steers by asking the front tires for a slip angle short of their peak. In traffic it moves off its
+// (pace_practice.h). It steers by asking the front tires for a share of their grip, by their own curve. In traffic it moves off its
 // line to pass, keeps a car's width beside others and gives way to a car that laps it.
 //
 // The game's own driver (drivers.h) still runs underneath, for the start's hold, the rolling start, the pits, the recovery
@@ -104,7 +104,7 @@ const char* pace_level_name(int level);
 struct PaceCar {
     using F = gt3r::ee::F;
     s32 idx = -1;      // the nearest point of the line
-    F alpha_i;         // the turning rate's error's integral
+    F share_i;         // the turning rate's error's integral (a share of the front's grip)
     F lat_err;         // the offset from the line (m, left positive)
     F e_i;             // its integral
     bool driving = false;
@@ -151,6 +151,8 @@ struct PaceSelf {
     F steer_dir;            // the steered wheels' mean direction of travel against the body (rad)
     F peak_front, peak_rear;// the slip angles their tires grip most at
     F slip_front, slip_rear;// and the mean ones they have
+    F used_front, used_rear;// the share of their sideways grip those give
+    std::array<F, 11> slip_at{}; // the slip angle the front tires give 0, 10 .. 100 % of it at
     F wear = F(1.0f);       // the grip the tires' wear leaves
     bool first_gear = false;
     bool wall = false;      // it touches a wall
