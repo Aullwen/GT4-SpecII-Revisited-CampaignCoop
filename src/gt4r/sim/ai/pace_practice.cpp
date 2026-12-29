@@ -108,17 +108,6 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     int lap = session.cars()[0].lap;
     const double limit = std::max(budget * 2, double(path.lap.host()) / 5.0 * 4);
     static const bool log = std::getenv("GT4R_PACE_LOG") != nullptr; // (dev)
-    const auto begin_trials = [&] {
-        if (cuts.size() > 1) tops.insert(tops.begin(), {0.0, put_together()});
-        PaceProfile eased = tops[0].second, wide = tops[0].second;
-        for (F& v : eased.scale) v = v * F(0.985f);
-        pace_speeds(path, eased, top);
-        wide.wide_exit = true;
-        tops.push_back({0.0, std::move(eased)}), tops.push_back({0.0, std::move(wide)});
-        trials = tops.size();
-        *prof = tops[0].second, trial_laps = 0, trial_score = 0;
-        forget();
-    };
     // Each corner's best attempt: the lap cut in stretches at the plan's fastest points, each stretch's time a lap, and the plan
     // that drove it quickest (with 0.03 s for every point over the limit).
     std::vector<size_t> cuts;
@@ -154,6 +143,17 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
         }
         pace_speeds(path, p, top);
         return p;
+    };
+    const auto begin_trials = [&] {
+        if (cuts.size() > 1) tops.insert(tops.begin(), {0.0, put_together()});
+        PaceProfile eased = tops[0].second, wide = tops[0].second;
+        for (F& v : eased.scale) v = v * F(0.985f);
+        pace_speeds(path, eased, top);
+        wide.wide_exit = true;
+        tops.push_back({0.0, std::move(eased)}), tops.push_back({0.0, std::move(wide)});
+        trials = tops.size();
+        *prof = tops[0].second, trial_laps = 0, trial_score = 0;
+        forget();
     };
     s32 was_idx = -1;
     double t = 0;
