@@ -1826,11 +1826,11 @@ private:
     }
     void set_build_rule(int row, int at) {
         const int n = build_rule_count(row);
+        at = (at % n + n) % n; // (round: back from "No limit" is the highest)
         if (row == kRDrive) {
-            limits_.drives = kDriveRules[(at % n + n) % n];
+            limits_.drives = kDriveRules[at];
             return;
         }
-        at = std::clamp(at, 0, n - 1);
         if (row == kRFront || row == kRRear) {
             limits_.max_downforce[row == kRRear] = s16(at ? (at - 1) * kDownforceStep : -1);
             return;

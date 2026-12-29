@@ -1301,7 +1301,7 @@ private:
             page = CarCatalog::of(app)->course_page(c.label);
         } catch (const std::exception&) {
         }
-        return page.empty() ? "in Quick race, after the game's own courses" : page + ", after the game's own courses";
+        return page.empty() ? "Quick race, at the end" : page + ", at the end"; // (after the disc's own)
     }
     static std::string contents(App& app, const gt3r::ModInfo& m) {
         std::string out;

@@ -16,7 +16,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 ### Mods
 - **A mod's ZIP can be dropped on any R-Spec menu**, not only on Settings
-- **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, after the game's own courses")
+- **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, at the end")
 
 <!-- POST: end -->
 
