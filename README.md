@@ -213,6 +213,12 @@ with a .zip, or put its folder in `mods/` in the data folder; mod cars are sent 
 when they have the donor. [docs/MODDING.md](docs/MODDING.md) explains how to make each kind of mod, every key of the
 files, and the tools that check them.
 
+## Credits
+
+- [GT3 Revisited](https://github.com/matt-pulsipher/GT3-revisited), the engine GT4 R-Spec runs on
+- The day and night cycle is based on [VeganPizza40](https://github.com/VeganPizza40)'s from
+  [GT3 Race Edition](https://github.com/VeganPizza40/GT3-Race-Edition)
+
 ## Documents
 
 - [docs/PLAYING.md](docs/PLAYING.md): starting, controls, what works, known problems
