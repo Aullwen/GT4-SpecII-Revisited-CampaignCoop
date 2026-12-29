@@ -575,7 +575,35 @@ int cmd_ai(Disc& disc, const Args& args) {
             std::rotate(entries.begin(), entries.end() - 1, entries.end());
         }
     }
-    const sim::ai::FieldRun run = sim::ai::run_field(disc, a[0], entries, laps, {}, 0, on_step, bspec_control(args, sim::Program::load(disc)));
+    // [smart=<level 0 .. 3>] the smarter drivers, [smart_cars=<n>] for every nth car only (2: each second one).
+    sim::ai::SmartRun smart;
+    smart.level = int(option(args, "smart", -1));
+    if (const int each = int(option(args, "smart_cars", 1)); each > 1)
+        for (size_t i = 0; i < entries.size(); ++i) smart.cars.push_back(i % size_t(each) == 0);
+    // The passes: a pair of cars changed places by 5 m or more, after the first 15 seconds.
+    int passes = 0;
+    size_t driven = 0, steps = 0; // (the steps the smarter drivers drove)
+    std::vector<s8> before(entries.size() * entries.size(), 0);
+    auto watch = [&](const sim::Session& s, const sim::ai::Field& f) {
+        on_step(s, f);
+        const double lap = double(s.ground().road().length);
+        auto at = [&](size_t i) { return double(s.cars()[i].lap) * lap + double(s.cars()[i].course_v); };
+        for (size_t i = 0; i < entries.size(); ++i) {
+            ++steps, driven += f.smart_driving(i);
+            for (size_t j = i + 1; j < entries.size(); ++j) {
+                const double d = at(i) - at(j);
+                if (std::abs(d) < 5 || std::abs(d) > lap / 2) continue;
+                s8& was = before[i * entries.size() + j];
+                const s8 now = d > 0 ? 1 : -1;
+                if (was != 0 && was != now && s.time() > 15) ++passes;
+                was = now;
+            }
+        }
+    };
+    const sim::ai::FieldRun run = sim::ai::run_field(disc, a[0], entries, laps, {}, 0, watch, bspec_control(args, sim::Program::load(disc)), smart);
+    if (smart.level >= 0)
+        std::printf("smarter drivers: %d cars, practice %.1f s, drove %.1f %% of the steps\n", run.smart_cars, run.practice_seconds, steps ? 100.0 * double(driven) / double(steps) : 0.0);
+    if (flag(args, "passes")) std::printf("passes: %d\n", passes);
     for (const std::string& n : run.notes) std::printf("note: %s\n", n.c_str());
     std::printf("%s, lap %.1f m, %d laps, %.1f s run\n", run.course.c_str(), double(run.lap_length), laps, run.seconds);
     std::printf("%-28s %-10s %-10s %s  %5s %4s %4s %5s %5s %6s %s\n", "car", "total", "best", "laps", "top", "wall", "car", "spins", "off", "stuck", "lanes");
