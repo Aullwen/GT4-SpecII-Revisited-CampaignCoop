@@ -66,10 +66,10 @@ struct PaceRoad {
 };
 
 // The racing line from the course's main driving line (xs, ys: a closed line, a point about every metre; h0 the road's height
-// at the first). `clear`: the car's center's least distance to a wall, `edge`: to the road's edge; `passes` over the tight
-// corners. Empty where the line is too short.
+// at the first). `clear`: the car's center's least distance to a wall, `edge`: to the road's edge; `passes` of the
+// search. Empty where the line is too short.
 PacePath pace_path(std::vector<gt3r::ee::F> xs, std::vector<gt3r::ee::F> ys, gt3r::ee::F h0, gt3r::ee::F lap, const PaceRoad& road,
-                   gt3r::ee::F clear = gt3r::ee::F(2.3f), gt3r::ee::F edge = gt3r::ee::F(1.1f), int passes = 3);
+                   gt3r::ee::F clear = gt3r::ee::F(2.3f), gt3r::ee::F edge = gt3r::ee::F(1.1f), int passes = 6);
 
 // What a car can do: cornering lat (1 + lat_k v^2), braking brake (m/s^2) on the same terms.
 struct PaceModel {

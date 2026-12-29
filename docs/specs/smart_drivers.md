@@ -14,7 +14,7 @@ Gran Turismo 4's cars, tires and roads.
 ## How it drives
 
 - **Line**: the course's main driving line moved to the least curving line the road and the walls leave room for, a point
-  every 2 m. Tarmac and kerbs count as road (materials 0, 1, 7 to 12), the pit lane does not.
+  every 2 m. The search is ours: Race Edition's leaned towards the shortest line, which on wide streets turned in far too tight. Tarmac and kerbs count as road (materials 0, 1, 7 to 12), the pit lane does not.
 - **Plan**: a speed for every point of the lap from the car's grip, downforce and brakes (the values the game's own driver
   reads), braking back from each corner.
 - **Practice**: before the race each different car drives the course alone, and its plan is raised where it had grip left and

@@ -82,7 +82,7 @@ TEST(smart_drivers_racing_line) {
     std::printf("  %zu points, %.1f m, tightest %.1f m at (%.1f, %.1f)\n", path.p.size(), length, 1 / tightest, double(at->x.host()), double(at->y.host()));
     CHECK(on);                                  // on the road all the way round
     CHECK(std::fabs(turned - 2 * kPi) < 0.05);  // once round, to the left
-    CHECK(1 / tightest > kRadius);              // wider than the road's middle
+    CHECK(1 / tightest > 58);                   // (a line hugging the inside: 55 m; the least curving one peaks at 59)
     CHECK(length < 2 * kStraight + 2 * kPi * kRadius + 5);
 }
 

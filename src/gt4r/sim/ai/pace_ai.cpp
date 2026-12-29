@@ -121,61 +121,53 @@ void corridor(const std::vector<F>& xs, const std::vector<F>& ys, const PaceRoad
     }
 }
 
-// The racing line: the line (xs, ys) moved sideways to the least curving line within its corridor, then resampled along its
-// own length. `tight` > 0: only near the corners tighter than that radius.
+// One pass towards the racing line: the line (xs, ys) moved sideways within its corridor to where it curves least, then
+// resampled along its own length. (Ours: Race Edition's search takes the points' second differences as the curvature, which
+// shrink with the points' spacing on the inside of a bend, so it draws a line nearer the shortest; on Gran Turismo 4's wide
+// city streets it turned in at half the radius the road allows.)
+//
+// The curvature of a line moved by d along its left normals is k + d'' + k^2 d for a small d: the sum of its squares is made
+// least by gradient steps with the bounds enforced, first on every 16th point (the long bends settle), then on all. A pass
+// moves a point no further than that holds (a share of the bend's radius); the passes after it start from the line found.
 template <class Gaps>
-void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F h0, F edge, F clear, Gaps&& wall_gaps, F tight = F()) {
+void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F h0, F edge, F clear, Gaps&& wall_gaps) {
     const size_t m = xs.size();
     std::vector<F> nx, ny, lo, hi;
     std::vector<u8> free;
     corridor(xs, ys, road, h0, edge, clear, wall_gaps, nx, ny, lo, hi, free);
-    if (kZero < tight) {
-        // A further pass, over the tight corners only: a point may move as far as its distance to the nearest point whose
-        // bend is tighter than `tight` metres allows, nothing past kReach metres of one.
-        const F kReach = F(90.0f), kFull = F(30.0f), most = F(24.0f);
-        const s32 span = ee::to_int(kReach / kStep);
-        std::vector<s32> away(m, span);
-        for (size_t i = 0; i < m; ++i) {
-            const size_t a = (i + m - 2) % m, b = (i + 2) % m; // (over 8 m: a single point's jitter is no corner)
-            const F ux = xs[i] - xs[a], uy = ys[i] - ys[a], vx = xs[b] - xs[i], vy = ys[b] - ys[i];
-            const F lu = ee::sqrt(ux * ux + uy * uy), lv = ee::sqrt(vx * vx + vy * vy);
-            if (ee::abs(ux * vy - uy * vx) * tight <= lu * lv * (lu + lv) * kHalf) continue; // (sin of the turn <= length / radius)
-            for (s32 k = -span + 1; k < span; ++k) {
-                s32& w = away[size_t((s32(i) + k + s32(m)) % s32(m))];
-                w = std::min(w, k < 0 ? -k : k);
-            }
-        }
-        for (size_t i = 0; i < m; ++i) {
-            const F f = clampf((kReach - ee::int_to_f(away[i]) * kStep) / (kReach - kFull), kZero, kOne) * most;
-            lo[i] = ee::min(kZero, ee::max(lo[i], -f)), hi[i] = ee::max(kZero, ee::min(hi[i], f));
-            if (f == kZero) lo[i] = hi[i] = kZero;
-        }
+    // the turn at a point (times the spacing: an angle) over `n` points each way
+    auto turn = [&](size_t i, size_t n) {
+        const size_t a = (i + m - n) % m, b = (i + n) % m;
+        const F ux = xs[i] - xs[a], uy = ys[i] - ys[a], vx = xs[b] - xs[i], vy = ys[b] - ys[i];
+        return ee::atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    };
+    for (size_t i = 0; i < m; ++i) {
+        const F k = ee::abs(turn(i, 4)) / (kStep * F(4.0f));
+        const F most = ee::min(F(knob(20, 6.0f)), F(0.35f) / ee::max(k, F(0.001f)));
+        if (lo[i] <= kZero) lo[i] = ee::max(lo[i], -most); // (a point out of the corridor goes back into it at once)
+        if (kZero <= hi[i]) hi[i] = ee::min(hi[i], most);
     }
-    // Least curvature: the sum of the squared second differences of the points, by gradient steps on the offsets with the
-    // bounds enforced, first on every 4th point (the long bends settle), then on all.
     std::vector<F> d(m);
     for (size_t i = 0; i < m; ++i) d[i] = clampf(kZero, lo[i], hi[i]);
     auto solve = [&](size_t stride, int iters) {
         const size_t q = m / stride;
         if (q < 16) return;
         // (accelerated: the gradient taken at a point carried on past the last step, Nesterov's way; bounds enforced each step)
-        std::vector<F> px(q), py(q), dd(q), yy(q), D(q * 2);
-        for (size_t k = 0; k < q; ++k) dd[k] = yy[k] = d[k * stride];
+        std::vector<F> t(q), dd(q), yy(q), e(q);
+        for (size_t k = 0; k < q; ++k) dd[k] = yy[k] = d[k * stride], t[k] = clampf(turn(k * stride, stride), F(-1.4f), F(1.4f));
         const F rate = F(knob(11, 0.06f));
         for (int it = 0; it < iters; ++it) {
             for (size_t k = 0; k < q; ++k) {
-                const size_t i = k * stride;
-                px[k] = xs[i] + nx[i] * yy[k], py[k] = ys[i] + ny[i] * yy[k];
-            }
-            for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q;
-                D[2 * k] = px[a] + px[c] - px[k] - px[k], D[2 * k + 1] = py[a] + py[c] - py[k] - py[k];
+                e[k] = t[k] + yy[a] / (kStep * ee::int_to_f(s32(stride))) + yy[c] / (kStep * ee::int_to_f(s32(stride))) -
+                       (kTwo - t[k] * t[k]) * yy[k] / (kStep * ee::int_to_f(s32(stride)));
             }
             const F carry = ee::int_to_f(it) / ee::int_to_f(it + 3);
+            const F by = rate * kStep * ee::int_to_f(s32(stride));
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q, i = k * stride;
-                const F g = (D[2 * a] + D[2 * c] - D[2 * k] - D[2 * k]) * nx[i] + (D[2 * a + 1] + D[2 * c + 1] - D[2 * k + 1] - D[2 * k + 1]) * ny[i];
-                const F next = clampf(yy[k] - g * rate, lo[i], hi[i]);
+                const F g = e[a] + e[c] - (kTwo - t[k] * t[k]) * e[k];
+                const F next = clampf(yy[k] - g * by, lo[i], hi[i]);
                 yy[k] = clampf(next + (next - dd[k]) * carry, lo[i], hi[i]);
                 dd[k] = next;
             }
@@ -189,7 +181,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
             }
         }
     };
-    for (size_t stride = 32; stride >= 1; stride /= 2) solve(stride, int(knob(10, 400)));
+    for (size_t stride = size_t(knob(21, 16)); stride >= 1; stride /= 2) solve(stride, int(knob(10, 300)));
     for (size_t i = 0; i < m; ++i) xs[i] = xs[i] + nx[i] * d[i], ys[i] = ys[i] + ny[i] * d[i];
     resample(xs, ys);
 }
@@ -258,10 +250,7 @@ PacePath pace_path(std::vector<F> xs, std::vector<F> ys, F h0, F lap, const Pace
             else right = ee::min(right, d);
         }
     };
-    // The spacing of the points favours the inside of a tight corner (points moved outwards spread, and the measure grows
-    // with their spacing): `passes` > 1 solves again from the line found, the corners tighter than 150 m only.
-    const F tight = F(150.0f);
-    for (int r = 0; r < std::max(passes, 1); ++r) racing_line(xs, ys, road, h0, edge, clear, wall_gaps, r == 0 ? kZero : tight);
+    for (int r = 0; r < std::max(passes, 1); ++r) racing_line(xs, ys, road, h0, edge, clear, wall_gaps);
     smooth(int(knob(19, 2)));
     const size_t m = xs.size();
     if (m < 32) return out;
