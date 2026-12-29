@@ -644,6 +644,11 @@ driver is drawn as before. This needs a build made after 1.0.0-rc2.
 `driver = left` or `driver = right` seats the figure on that side of a body of your own (`[car] driver_side`, GT3 Revisited's
 key, does the same); the body car's side without it. This needs a build made after 1.1.1.
 
+`driver = center` (or `[car] driver_side = center`; `centre` too) seats the figure in the middle, for a single-seater made
+from a car with its driver on a side. The seat, steering wheel, pedals and gear lever move together, and a co-driver is left
+out. This needs a build made after 1.2.0-rc1: an older one leaves a car with `driver_side = center` out of the game, and
+`driver = center` changes nothing there. A car whose donor is a single-seater needs neither line.
+
 #### Wings and moving parts
 
 `wing = x y z width` gives the mount (metres, glTF frame) and width of a wing fitted at GT Auto, on a body of your own.

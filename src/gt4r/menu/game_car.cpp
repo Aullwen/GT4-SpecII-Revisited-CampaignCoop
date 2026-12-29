@@ -388,7 +388,7 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
     car->method("setCarCode", [set_label](Vm&, const Value&, Args a) { return number(set_label(arg_text(a, 0))); });
     car->method("isVacant", [c](Vm&, const Value&, Args) { return number(c->label.empty()); });
     // name, short_name (CAR_NAME_<language> +0x00, +0x08), short_name_no_year (cut at the
-    // year's backquote).
+    // year's backquote; Spec II's Garage page cuts the year itself: specii_garage_name).
     auto name_at = [c, db](size_t at) {
         Database& dd = db();
         const db::Labels* labels = dd.db ? dd.db->labels("GENERIC_CAR") : nullptr;
@@ -401,8 +401,12 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
     };
     car->property("name", [name_at] { return text(name_at(0)); });
     car->property("short_name", [name_at] { return text(name_at(8)); });
-    car->property("short_name_no_year", [name_at] {
+    car->property("short_name_no_year", [name_at, c, db] {
         std::string s = name_at(8);
+        if (db().program.specii()) {
+            const ByteSpan row = db().car_row(c->label);
+            return text(specii_garage_name(std::move(s), row.size() >= 0x0E ? row[0x0C] | row[0x0D] << 8 : 0));
+        }
         const size_t q = s.rfind('`');
         if (q != std::string::npos && q + 2 < s.size() + 0 && std::isdigit(u8(s[q + 1])) && std::isdigit(u8(s[q + 2]))) {
             s.erase(q);
