@@ -17,6 +17,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 ### Mods
 - **A mod's ZIP can be dropped on any R-Spec menu**, not only on Settings
 - **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, at the end")
+- **A track mod with a wrong picture path can be hosted online**: the picture is left out, where it used to be an error for the host
 
 <!-- POST: end -->
 
