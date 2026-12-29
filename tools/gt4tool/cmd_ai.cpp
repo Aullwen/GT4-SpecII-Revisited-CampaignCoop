@@ -6,6 +6,8 @@
 //     [smart=<0 .. 3>] the smarter drivers at that level, [smart_cars=<n>] in every nth car only, [passes] counts the passes
 //   gt4tool ai <disc> lines <course> [line]    the course's driver file: its lines as the race prepares them (with
 //                                              [line] every point), its driver sets
+//   gt4tool ai <disc> smart-line <course> [car]  the smarter drivers' line: each point's place, curvature, the room beside it, a
+//                                              car's first speed there and the road's materials across it
 //   gt4tool ai <disc> survey                   every course's driver file: its layout, lines and sets
 //   gt4tool ai <disc> events                   the database's events: course, laps, grid, their pools' sizes
 //   gt4tool ai <disc> event <label> [seed]     an event's columns, its pool of opponents and a grid drawn from it
@@ -525,6 +527,34 @@ int cmd_ai(Disc& disc, const Args& args) {
         return 0;
     }
     if (a[0] == "lines" && a.size() > 1) return lines(disc, a);
+    if (a[0] == "smart-line" && a.size() > 1) { // the smarter drivers' line and a car's first plan on it
+        const std::vector<std::string> one = {a.size() > 2 ? a[2] : std::string("nsx_r_02")};
+        const std::unique_ptr<sim::Session> s = sim::Session::open(disc, a[1], one);
+        const size_t car[1] = {0};
+        const std::unique_ptr<sim::ai::Field> f = sim::ai::Field::open(disc, a[1], *s, car);
+        const sim::ai::PacePath path = f->smart_path();
+        sim::ai::PaceProfile prof;
+        prof.m = f->smart_guess(0);
+        std::printf("%zu points, lat %.2f + %.5f v2, brake %.2f, top %.1f\n", path.p.size(), double(prof.m.lat.host()), double(prof.m.lat_k.host()), double(prof.m.brake.host()),
+                    double(s->record(0).p.top_speed.host()));
+        if (!path.ok()) return 0;
+        sim::ai::pace_speeds(path, prof, s->record(0).p.top_speed);
+        float h = 1000;
+        for (size_t i = 0; i < path.p.size(); ++i) {
+            const sim::ai::PacePoint& p = path.p[i];
+            // the road's materials from 9 m left of the line to 9 m right, a metre apart
+            std::string across;
+            for (int o = 9; o >= -9; --o) {
+                sim::GroundHit hit;
+                const float x = p.x.host() - p.ty.host() * float(o), y = p.y.host() + p.tx.host() * float(o);
+                across += !s->ground().cast_down({x, h + 2.5f, -y}, hit) ? " ." : " " + std::to_string(hit.material) + (hit.flags & 1 ? "p" : "");
+                if (o == 0) h = hit.point.y;
+            }
+            std::printf("%4zu %8.2f %8.2f  k %+.5f  room %5.2f %5.2f  v %5.1f  %s\n", i, double(p.x.host()), double(p.y.host()), double(p.kappa.host()),
+                        double(p.room_l.host()), double(p.room_r.host()), double(prof.v[i].host()) * 3.6, across.c_str());
+        }
+        return 0;
+    }
     std::vector<std::string> cars;
     if (a.size() > 1) {
         const std::string& c = a[1];

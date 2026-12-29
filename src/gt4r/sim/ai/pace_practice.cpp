@@ -94,7 +94,8 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     static const double budget = std::getenv("GT4R_PACE_BUDGET") ? std::atof(std::getenv("GT4R_PACE_BUDGET")) : 1200; // (dev)
     const double lap_guess = double(path.lap.host()) / 35.0;
     const int whole = std::clamp(int(budget / lap_guess), 8, 28);
-    const int first = std::max(4, whole * 12 / 28), second = whole * 8 / 28, keep = whole >= 20 ? 3 : 1;
+    static const int f0 = std::getenv("GT4R_PACE_FIRST") ? std::atoi(std::getenv("GT4R_PACE_FIRST")) : 12, s0 = std::getenv("GT4R_PACE_SECOND") ? std::atoi(std::getenv("GT4R_PACE_SECOND")) : 8; // (dev)
+    const int first = std::max(4, whole * f0 / 28), second = whole * s0 / 28, keep = whole >= 20 ? 3 : 1;
     std::vector<std::pair<double, PaceProfile>> tops; // (the quickest first)
     std::vector<s8> best_hit;
     double best_score = 1e30;
