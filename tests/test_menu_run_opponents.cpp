@@ -213,6 +213,24 @@ TEST(menu_current_power_unit) {
     CHECK(menu::current_power(0, hp, true) == 0);
 }
 
+// Spec II's Garage page shows short_name_no_year less its last four characters: a year is always there to cut.
+TEST(specii_garage_names_lose_only_a_year) {
+    const auto shown = [](const std::string& name, int year) {
+        const std::string s = menu::specii_garage_name(name, year);
+        return s.substr(0, s.size() - 4);
+    };
+    CHECK(menu::specii_garage_name("Mercedes-Benz SL 500 (R230) '02", 2002) == "Mercedes-Benz SL 500 (R230) '02");
+    CHECK(menu::specii_garage_name("962CR", 1994) == "962CR '94");
+    CHECK(menu::specii_garage_name("Ferrari F2007", 2007) == "Ferrari F2007 '07");
+    CHECK(shown("962CR", 1994) == "962CR");
+    CHECK(shown("512 TR", 1992) == "512 TR");
+    CHECK(shown("M1", 0) == "M1");
+    CHECK(shown("Sauber Mercedes C9 Race Car `87", 1987) == "Sauber Mercedes C9 Race Car");
+    CHECK(shown("NIKE One 2022", 2022) == "NIKE One 2022");
+    CHECK(shown("Lotus Carlton '90 (mod)", 1990) == "Lotus Carlton '90 (mod)");
+    CHECK(menu::specii_garage_name("", 1994).empty());
+}
+
 // A new car's figures (0x434E38 -> 0x440F78, 0x434FD0): run in, its showroom car's power; the never-driven
 // Panda Super i.e. '90 the original shows at 44 HP.
 TEST(disc_menu_new_car_power) {
