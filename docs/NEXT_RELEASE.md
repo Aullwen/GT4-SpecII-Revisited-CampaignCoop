@@ -12,6 +12,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 ### Online
 - **The car picker only shows cars the lobby allows**: the host's power limit, tires, favorites and garage rules, and the PSP cars and LM Restoration patches. It follows along while it is open when the host changes a rule or a player comes or goes. The CPU cars' picker lists the cars everyone in the lobby has
+- **New car rules for the host**: minimum and maximum weight, drivetrain (RWD, FWD, AWD, 2WD, or by engine place: FR, FF, MR, RR) and the most front and rear downforce, under Race Rules > Car rules. Garage cars count with their parts and settings. Players on an older version do not see these rules, but the host's game still keeps a car that breaks them from starting
 
 ### Mods
 - **A mod's ZIP can be dropped on any R-Spec menu**, not only on Settings

@@ -76,6 +76,10 @@ public:
         gt3r::IniDocument& cfg = app.config();
         auto number = [&](const char* key, int otherwise) { return std::atoi(cfg.get("online", key).value_or(std::to_string(otherwise)).c_str()); };
         limits_.max_power = u16(std::clamp(number("max_power", 0), 0, 1500));
+        limits_.min_weight = u16(std::clamp(number("min_weight", 0), 0, kMostWeight)), limits_.max_weight = u16(std::clamp(number("max_weight", 0), 0, kMostWeight));
+        limits_.drives = u8(number("allowed_drivetrains", net::kAllDrives) & (net::kAllDrives | net::kDriveByEngine));
+        if (!(limits_.drives & net::kAllDrives)) limits_.drives = net::kAllDrives;
+        limits_.max_downforce = {s16(std::clamp(number("max_downforce_front", -1), -1, 255)), s16(std::clamp(number("max_downforce_rear", -1), -1, 255))};
         limits_.garage_cars = number("garage_cars", 1) != 0, limits_.any_car = number("any_car", 1) != 0;
         limits_.no_nitrous = number("no_nitrous", 0) != 0;
         limits_.tires = u16(number("allowed_tires", net::kAllTires) & net::kAllTires);
@@ -202,7 +206,7 @@ private:
     // Our rows of the lobby page.
     enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs, kReplay, kSpectators };
     // The car rules' page.
-    enum RulesRow { kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
+    enum RulesRow { kRPower, kRMinWeight, kRMaxWeight, kRDrive, kRFront, kRRear, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
     // The allowed tires' page: a row per kind, then these.
     enum TiresRow { kTAll = net::kTireKinds, kTBack, kTRows };
     // Garage cars on the Change car row: their place in garage_, or -1 for the disc car.
@@ -1781,6 +1785,11 @@ private:
         if (!net::lobby().host() || (!h && !cross)) return;
         switch (row) {
         case kRPower: limits_.max_power = u16(std::clamp(int(limits_.max_power) + 25 * (h ? h : 1), 0, 1500)); break;
+        case kRMinWeight:
+        case kRMaxWeight:
+        case kRDrive:
+        case kRFront:
+        case kRRear: set_build_rule(row, build_rule(row, limits_) + (h ? h : 1)); break;
         case kRGarage: limits_.garage_cars = !limits_.garage_cars; break;
         case kRAnyCar: limits_.any_car = !limits_.any_car; break;
         case kRNitrous: limits_.no_nitrous = !limits_.no_nitrous; break;
@@ -1794,6 +1803,59 @@ private:
         settings_changed();
         remember();
     }
+    // The rules on a car's build, each a choice from a list (its first: no limit).
+    static constexpr int kLeastWeight = 300, kMostWeight = 3000, kWeightStep = 25, kDownforceStep = 5, kMostDownforce = 200;
+    // Any, RWD, FWD, AWD, 2WD, then by the engine's place: FR, FF, MR, RR, FR or MR (net::kAllDrives' bits)
+    static constexpr u8 kDriveRules[] = {net::kAllDrives, 0b11001, 0b00010, 0b00100, 0b11011, 0b00001, 0b00010 | net::kDriveByEngine, 0b01000, 0b10000, 0b01001};
+    static std::string drive_rule_text(u8 drives) {
+        const std::string t = net::drives_text(drives);
+        return drives == 0b11001 ? t + " (FR, MR, RR)" : drives == 0b11011 ? t + " (no AWD)" : drives == net::kAllDrives ? t : t + " only";
+    }
+    static int build_rule_count(int row) {
+        return row == kRDrive ? int(std::size(kDriveRules)) : row == kRFront || row == kRRear ? kMostDownforce / kDownforceStep + 2 : (kMostWeight - kLeastWeight) / kWeightStep + 2;
+    }
+    // The place of a rule's value in its list (the one below it, for a value of the player's config.ini between two).
+    static int build_rule(int row, const net::LobbyLimits& r) {
+        if (row == kRDrive) return int(std::max<std::ptrdiff_t>(0, std::find(std::begin(kDriveRules), std::end(kDriveRules), r.drives) - std::begin(kDriveRules))) % int(std::size(kDriveRules));
+        if (row == kRFront || row == kRRear) {
+            const int v = r.max_downforce[row == kRRear];
+            return v < 0 ? 0 : std::min(v, kMostDownforce) / kDownforceStep + 1;
+        }
+        const int v = row == kRMinWeight ? r.min_weight : r.max_weight;
+        return !v ? 0 : (std::clamp(v, kLeastWeight, kMostWeight) - kLeastWeight) / kWeightStep + 1;
+    }
+    void set_build_rule(int row, int at) {
+        const int n = build_rule_count(row);
+        if (row == kRDrive) {
+            limits_.drives = kDriveRules[(at % n + n) % n];
+            return;
+        }
+        at = std::clamp(at, 0, n - 1);
+        if (row == kRFront || row == kRRear) {
+            limits_.max_downforce[row == kRRear] = s16(at ? (at - 1) * kDownforceStep : -1);
+            return;
+        }
+        const u16 kg = u16(at ? kLeastWeight + (at - 1) * kWeightStep : 0);
+        (row == kRMinWeight ? limits_.min_weight : limits_.max_weight) = kg;
+        // (the least never over the most: the other one moves along)
+        if (limits_.min_weight && limits_.max_weight && limits_.min_weight > limits_.max_weight) (row == kRMinWeight ? limits_.max_weight : limits_.min_weight) = kg;
+    }
+    static std::string build_rule_text(int row, const net::LobbyLimits& r) {
+        if (row == kRDrive) return drive_rule_text(r.drives);
+        if (row == kRFront || row == kRRear) {
+            const int v = r.max_downforce[row == kRRear];
+            return v < 0 ? "No limit" : "Up to " + std::to_string(v);
+        }
+        const int v = row == kRMinWeight ? r.min_weight : r.max_weight;
+        return !v ? "No limit" : (row == kRMinWeight ? "At least " : "Up to ") + std::to_string(v) + " kg";
+    }
+    static const char* build_rule_name(int row) {
+        return row == kRMinWeight ? "Minimum weight" : row == kRMaxWeight ? "Maximum weight" : row == kRDrive ? "Drivetrain" : row == kRFront ? "Front downforce" : "Rear downforce";
+    }
+    static const char* build_rule_note(int row) {
+        return row == kRDrive ? "Which wheels are driven, and where the engine is." : row == kRFront || row == kRRear ? "The most downforce, in the numbers of the car settings page."
+                                                                                                                      : "The car's weight as it races, its parts and ballast counted.";
+    }
     void render_rules(Ui& ui) {
         net::Lobby& l = net::lobby();
         const bool host = l.host();
@@ -1804,12 +1866,14 @@ private:
                              : "Your car must meet these rules before you can ready up.",
                 colors::kDim);
         const std::string values[kRRows] = {r.max_power ? "Up to " + power_text(r.max_power) : std::string("No limit"),
+                                            build_rule_text(kRMinWeight, r), build_rule_text(kRMaxWeight, r), build_rule_text(kRDrive, r), build_rule_text(kRFront, r), build_rule_text(kRRear, r),
                                             r.garage_cars ? "Allowed, with their parts and settings" : "Not allowed",
                                             r.no_nitrous ? "Off for every car" : "Allowed",
                                             r.any_car ? "Every car" : "Each player's favorites",
                                             r.cpu_tire >= 0 ? tire_name(r.cpu_tire) : std::string("Their own"), ""};
-        const char* labels[kRRows] = {"Power limit", "Garage cars", "Nitrous", "Cars", "CPU tires", "Back to the lobby"};
+        const char* labels[kRRows] = {"Power limit", build_rule_name(kRMinWeight), build_rule_name(kRMaxWeight), build_rule_name(kRDrive), build_rule_name(kRFront), build_rule_name(kRRear), "Garage cars", "Nitrous", "Cars", "CPU tires", "Back to the lobby"};
         static const char* const kHelp[kRRows] = {"The car's power as it races, its parts and settings counted.",
+                                                  build_rule_note(kRMinWeight), build_rule_note(kRMaxWeight), build_rule_note(kRDrive), build_rule_note(kRFront), build_rule_note(kRRear),
                                                   "Gran Turismo mode's cars from your saved game.",
                                                   "Garage cars' nitrous kits: off makes them race without it.",
                                                   "Each player's favorites alone, or every car of the disc.",
@@ -2092,6 +2156,12 @@ private:
         row("Boost", kBoostNames[std::clamp(rules.boost, 0, 2)]);
         row("Power limit", limits.max_power ? "Up to " + power_text(limits.max_power) : "No limit");
         row("Cars", limits.any_car ? "Every car" : "Favorites only");
+        if (limits.more()) { // (one line for all: the panel is full)
+            std::string t = limits.min_weight || limits.max_weight ? "weight" : "";
+            if (limits.drives != net::kAllDrives) t += (t.empty() ? "" : ", ") + net::drives_text(limits.drives);
+            if (limits.max_downforce[0] >= 0 || limits.max_downforce[1] >= 0) t += t.empty() ? "downforce" : ", downforce";
+            row("Also limited", t);
+        }
         row("Garage cars", limits.garage_cars ? "Allowed" : "Not allowed");
         row("Tires", tire_rule_text(limits.tires));
         if (limits.cpu_tire >= 0) row("CPU tires", tire_name(limits.cpu_tire));
@@ -2122,6 +2192,9 @@ private:
 
     void remember_side(gt3r::IniDocument& cfg) override {
         cfg.set("online", "max_power", std::to_string(limits_.max_power));
+        cfg.set("online", "min_weight", std::to_string(limits_.min_weight)), cfg.set("online", "max_weight", std::to_string(limits_.max_weight));
+        cfg.set("online", "allowed_drivetrains", std::to_string(limits_.drives));
+        cfg.set("online", "max_downforce_front", std::to_string(limits_.max_downforce[0])), cfg.set("online", "max_downforce_rear", std::to_string(limits_.max_downforce[1]));
         cfg.set("online", "lobby_name", lobby_name_);
         cfg.set("online", "lobby_private", lobby_private_ ? "1" : "0");
         cfg.set("online", "spectators", spectators_ ? "1" : "0");
@@ -2206,6 +2279,7 @@ private:
     std::string rules_key() const {
         const net::LobbyLimits& r = net::lobby().host_member().limits;
         std::string k = discs_key() + ':' + std::to_string(r.max_power) + ':' + std::to_string(r.tires) + (r.garage_cars ? 'g' : '-') + (r.any_car ? 'a' : 'f');
+        for (const int v : {int(r.min_weight), int(r.max_weight), int(r.drives), int(r.max_downforce[0]), int(r.max_downforce[1])}) k += ':' + std::to_string(v);
         if (!r.any_car)
             for (const std::string& label : merged_favorites(app_.config(), rt_.game().favorite_cars)) k += ',' + label;
         return k;
@@ -2233,12 +2307,26 @@ private:
         if (!r.any_car && !favorites.count(c.label)) return false;
         if (!net::lobby().patch_problem(c.label).empty()) return false;
         if (r.max_power && cars_ && int(cars_->display_ps(c)) > int(r.max_power)) return false;
+        if (r.more() && !net::build_problem(r, cars_ ? int(std::lround(cars_->stats(c.label).weight_kg)) : 0, build_of(c.label)).empty()) return false;
         return tires_fit(c.label, r.tires);
+    }
+    // A car's drivetrain and downforce as sold. Read once a car.
+    const net::CarBuilder::Build& build_of(const std::string& label) const {
+        if (builds_mods_ != app_.mods_generation()) builds_.clear(), builds_mods_ = app_.mods_generation();
+        const auto [it, fresh] = builds_.try_emplace(label);
+        if (fresh && net::lobby().build_of) {
+            net::CarChoice c;
+            c.label = label;
+            it->second = net::lobby().build_of(c);
+        }
+        return it->second;
     }
     // A garage car's own side of the rules, worked out once.
     struct GarageRules {
         bool known = false, races = true; // races: its parts and settings are ones a lobby takes
         float power = 0;
+        int weight = 0;
+        net::CarBuilder::Build build;
         std::array<int, 2> tires{-1, -1};
     };
     const GarageRules& garage_rules(size_t k) const {
@@ -2251,19 +2339,23 @@ private:
         if (l.digest_car) c.digest = l.digest_car(c);
         if (l.check_car) g.races = l.check_car(c, net::LobbyLimits{}).empty();
         if (l.power_of) g.power = l.power_of(c);
+        if (l.weight_of) g.weight = l.weight_of(c);
+        if (l.build_of) g.build = l.build_of(c);
         if (l.tires_of) g.tires = l.tires_of(c);
         return g;
     }
     bool garage_fits(size_t k) const {
         const net::LobbyLimits& r = net::lobby().host_member().limits;
         const GarageRules& g = garage_rules(k);
-        return g.races && !(r.max_power && int(g.power) > int(r.max_power)) && ((r.tires & net::kAllTires) == net::kAllTires || tires_allowed(g.tires, r.tires));
+        return g.races && !(r.max_power && int(g.power) > int(r.max_power)) && (!r.more() || net::build_problem(r, g.weight, g.build).empty()) && ((r.tires & net::kAllTires) == net::kAllTires || tires_allowed(g.tires, r.tires));
     }
     // Works the rules' side of more cars out for about `budget_us`, so that the picker opens at once.
     void warm_rules(int budget_us) {
         const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(budget_us);
         const auto more = [&] { return std::chrono::steady_clock::now() < end; };
         for (size_t k = 0; k < garage_.size() && more(); ++k) (void)garage_rules(k);
+        if (builds_mods_ != app_.mods_generation()) builds_warmed_ = 0;
+        while (builds_warmed_ < cars_->cars().size() && more()) (void)build_of(cars_->cars()[builds_warmed_++].label);
         if ((net::lobby().host_member().limits.tires & net::kAllTires) == net::kAllTires) return;
         if (sets_mods_ != app_.mods_generation() || sets_warmed_ > cars_->cars().size()) sets_warmed_ = 0;
         while (sets_warmed_ < cars_->cars().size() && more()) (void)tire_sets(cars_->cars()[sets_warmed_++].label);
@@ -2472,6 +2564,9 @@ private:
     std::string limits_text(const net::LobbyLimits& l) const {
         std::string t = l.any_car ? "Any car" : "Favorites only";
         if (l.max_power) t += ", up to " + power_text(l.max_power);
+        if (l.drives != net::kAllDrives) t += ", " + net::drives_text(l.drives);
+        if (l.min_weight || l.max_weight) t += ", weight";
+        if (l.max_downforce[0] >= 0 || l.max_downforce[1] >= 0) t += ", downforce";
         if (!l.garage_cars) t += ", no garage cars";
         else if (l.no_nitrous) t += ", no nitrous";
         return t;
@@ -3004,6 +3099,18 @@ private:
         menu::LobbyRows rows;
         rows.push_back(face_choice("Power limit", std::move(powers), (r.max_power + 12) / 25, "The car's power as it races, its parts and settings counted.", host));
         if (r.max_power) rows.back().value = "Up to " + power_text(r.max_power);
+        for (const int row : {kRMinWeight, kRMaxWeight, kRDrive, kRFront, kRRear}) {
+            std::vector<std::string> names;
+            for (int k = 0; k < build_rule_count(row); ++k) {
+                net::LobbyLimits one;
+                if (row == kRDrive) one.drives = kDriveRules[k];
+                else if (row == kRFront || row == kRRear) one.max_downforce[row == kRRear] = s16(k ? (k - 1) * kDownforceStep : -1);
+                else (row == kRMinWeight ? one.min_weight : one.max_weight) = u16(k ? kLeastWeight + (k - 1) * kWeightStep : 0);
+                names.push_back(build_rule_text(row, one));
+            }
+            rows.push_back(face_choice(build_rule_name(row), std::move(names), build_rule(row, r), build_rule_note(row), host));
+            rows.back().value = build_rule_text(row, r);
+        }
         rows.push_back(face_choice("Garage cars", {"Not allowed", "Allowed"}, r.garage_cars, "Gran Turismo mode's cars from a saved game, with their parts and settings.", host));
         rows.push_back(face_choice("Nitrous", {"Allowed", "Off for every car"}, r.no_nitrous, "Garage cars' nitrous kits: off makes them race without it.", host));
         rows.push_back(face_choice("Cars", {"Each player's favorites", "Every car"}, r.any_car, "Each player's favorites alone, or every car of the disc.", host));
@@ -3125,6 +3232,8 @@ private:
         add("Tire wear", rules.tire_wear ? "On" : "Off");
         add("Boost", kBoostNames[std::clamp(rules.boost, 0, 2)]);
         add("Power limit", limits.max_power ? "Up to " + power_text(limits.max_power) : "No limit");
+        for (const int row : {kRMinWeight, kRMaxWeight, kRDrive, kRFront, kRRear})
+            if (build_rule(row, limits)) add(build_rule_name(row), build_rule_text(row, limits));
         add("Cars", limits.any_car ? "Every car" : "Favorites only");
         add("Garage cars", limits.garage_cars ? "Allowed" : "Not allowed");
         add("Tires", tire_rule_text(limits.tires));
@@ -3433,11 +3542,11 @@ private:
         remember();
     }
     void face_limits_act(int i, const std::string& verb, int arg) {
-        if (!net::lobby().host() || verb == "other" || i >= 5) return;
-        static constexpr int kRows[] = {kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires};
+        if (!net::lobby().host() || verb == "other" || i < 0 || i >= kRBack) return; // (the page's rows are the RulesRow's)
         if (verb == "choose" && i == 0) limits_.max_power = u16(std::clamp(arg * 25, 0, 1500));
-        else if (verb == "choose" && i == 4) limits_.cpu_tire = std::clamp(arg - 1, -1, net::kTireKinds - 1);
-        else return rules_action(kRows[i], arg < 0 ? -1 : 1, false);
+        else if (verb == "choose" && i == kRCpuTires) limits_.cpu_tire = std::clamp(arg - 1, -1, net::kTireKinds - 1);
+        else if (verb == "choose" && i >= kRMinWeight && i <= kRRear) set_build_rule(i, arg);
+        else return rules_action(i, arg < 0 ? -1 : 1, false);
         settings_changed();
         remember();
     }
@@ -3502,8 +3611,9 @@ private:
     TrackPreview track_; // course maps and lengths
     std::map<std::string, Figures> figures_; // a car as raced
     mutable std::map<std::string, std::vector<std::array<int, 2>>> sets_; // tire_sets
-    mutable u32 sets_mods_ = 0;
-    size_t sets_warmed_ = 0;
+    mutable std::map<std::string, net::CarBuilder::Build> builds_; // build_of
+    mutable u32 sets_mods_ = 0, builds_mods_ = 0;
+    size_t sets_warmed_ = 0, builds_warmed_ = 0;
     mutable std::vector<GarageRules> garage_rules_;
     // Lobby chat (draw_chat).
     bool chat_open_ = false, chat_open_request_ = false;
