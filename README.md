@@ -213,6 +213,11 @@ with a .zip, or put its folder in `mods/` in the data folder; mod cars are sent 
 when they have the donor. [docs/MODDING.md](docs/MODDING.md) explains how to make each kind of mod, every key of the
 files, and the tools that check them.
 
+## Credits
+
+- The smarter drivers of Quick race are based on [VeganPizza40](https://github.com/VeganPizza40)'s Pace AI from
+  [GT3 Race Edition](https://github.com/VeganPizza40/GT3-Race-Edition)
+
 ## Documents
 
 - [docs/PLAYING.md](docs/PLAYING.md): starting, controls, what works, known problems

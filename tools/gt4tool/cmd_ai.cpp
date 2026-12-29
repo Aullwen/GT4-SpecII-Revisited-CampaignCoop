@@ -3,6 +3,7 @@
 //   gt4tool ai <disc> <course> [cars] [laps]   a field of computer drivers run headless: each car's lap times and
 //                                              incidents (wall and car contacts, spins, off the road). [cars]: a number
 //                                              (of a default field) or labels joined by commas; [laps] 3.
+//     [smart=<0 .. 3>] the smarter drivers at that level, [smart_cars=<n>] in every nth car only, [passes] counts the passes
 //   gt4tool ai <disc> lines <course> [line]    the course's driver file: its lines as the race prepares them (with
 //                                              [line] every point), its driver sets
 //   gt4tool ai <disc> survey                   every course's driver file: its layout, lines and sets
@@ -583,7 +584,7 @@ int cmd_ai(Disc& disc, const Args& args) {
     // The passes: a pair of cars changed places by 5 m or more, after the first 15 seconds.
     int passes = 0;
     size_t driven = 0, steps = 0; // (the steps the smarter drivers drove)
-    std::vector<s8> before(entries.size() * entries.size(), 0);
+    std::vector<gt3r::s8> before(entries.size() * entries.size(), 0);
     auto watch = [&](const sim::Session& s, const sim::ai::Field& f) {
         on_step(s, f);
         const double lap = double(s.ground().road().length);
@@ -593,8 +594,8 @@ int cmd_ai(Disc& disc, const Args& args) {
             for (size_t j = i + 1; j < entries.size(); ++j) {
                 const double d = at(i) - at(j);
                 if (std::abs(d) < 5 || std::abs(d) > lap / 2) continue;
-                s8& was = before[i * entries.size() + j];
-                const s8 now = d > 0 ? 1 : -1;
+                gt3r::s8& was = before[i * entries.size() + j];
+                const gt3r::s8 now = d > 0 ? 1 : -1;
                 if (was != 0 && was != now && s.time() > 15) ++passes;
                 was = now;
             }

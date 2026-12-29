@@ -65,6 +65,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>

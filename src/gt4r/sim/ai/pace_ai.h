@@ -17,6 +17,7 @@
 // Frame: the simulation's (x, y across the ground, left positive offsets; course x = x, course z = -y).
 
 #include "base/ee_float.h"
+#include "gt4r/base/types.h"
 
 #include <array>
 #include <functional>
@@ -25,6 +26,8 @@
 #include <vector>
 
 namespace gt4r::sim::ai {
+
+using gt3r::s8;
 
 // The racing line, a point every two metres.
 struct PacePoint {
