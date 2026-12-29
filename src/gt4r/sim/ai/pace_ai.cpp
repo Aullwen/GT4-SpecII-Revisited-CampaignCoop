@@ -165,7 +165,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
         // takes to go round outweighs its speed)
         const F h = kStep * ee::int_to_f(s32(stride));
         std::vector<F> shorter(q);
-        for (size_t k = 0; k < q; ++k) shorter[k] = ee::min((F(knob(22, 0.0f)) + F(knob(26, 0.5f)) * bend[k * stride]) * h * h, F(3.0f));
+        for (size_t k = 0; k < q; ++k) shorter[k] = ee::min((F(knob(22, 0.0f)) + F(knob(26, 1.5f)) * bend[k * stride]) * h * h, F(3.0f));
         for (int it = 0; it < iters; ++it) {
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q;
@@ -799,6 +799,8 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
     if (F(2.0f) < vxy) fx = me.vx / vxy, fy = me.vy / vxy;
     const F psi = ee::atan2(p0.tx * fy - p0.ty * fx, p0.tx * fx + p0.ty * fy);
 
+    st.turned = ee::abs(ee::atan2(p0.tx * c.hy - p0.ty * c.hx, p0.tx * c.hx + p0.ty * c.hy));
+
     // Steering: the curvature ahead (over the next 0.2 s), less the offset and heading error seen from a look-ahead L.
     const s32 ahead = 1 + ee::to_int(av * F(0.15f) / kStep);
     F kff = kZero;
@@ -826,7 +828,7 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
     st.share_i = clampf(st.share_i + yerr * c.dt * F(knob(25, 1.5f)), F(-0.3f), F(0.3f));
     const F share = ff + st.share_i + yerr * F(knob(24, 1.0f));
     const F want = ee::abs(share);
-    const F amax = F(knob(12, 0.97f)), at = ee::min(want, amax) * F(10.0f);
+    const F amax = F(knob(12, 0.9f)), at = ee::min(want, amax) * F(10.0f);
     const s32 cell = std::min(ee::to_int(at), 9);
     F alpha = c.slip_at[size_t(cell)] + (c.slip_at[size_t(cell) + 1] - c.slip_at[size_t(cell)]) * (at - ee::int_to_f(cell));
     if (share < kZero) alpha = -alpha;

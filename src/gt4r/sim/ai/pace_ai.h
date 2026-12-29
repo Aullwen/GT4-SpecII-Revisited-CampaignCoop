@@ -104,6 +104,7 @@ const char* pace_level_name(int level);
 struct PaceCar {
     using F = gt3r::ee::F;
     s32 idx = -1;      // the nearest point of the line
+    F turned;          // the angle of the car's nose to the path there, as it last drove
     F share_i;         // the turning rate's error's integral (a share of the front's grip)
     F lat_err;         // the offset from the line (m, left positive)
     F e_i;             // its integral

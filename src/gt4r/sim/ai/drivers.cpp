@@ -1653,9 +1653,11 @@ void Field::decide(Driver& d) {
                 else if (k::deg60 < aeps) d.state = 1;
             }
         } else {
-            if (theta <= aeps) d.state = 2;
+            // (a car on the smarter drivers' line: turned round only when it is to that line, which can lie far from this one's)
+            const bool own = smart_ && d.car < smart_cars_.size() && smart_cars_[d.car].driving && smart_cars_[d.car].turned < k::deg60;
+            if (theta <= aeps && !own) d.state = 2;
             else if (hit_front && v < k::kmh1 && -k::kmh1 < v) d.state = 1;
-            else if (hit_rear && k::deg45 < aeps) d.state = 2;
+            else if (hit_rear && k::deg45 < aeps && !own) d.state = 2;
         }
         if (d.state != before) d.state_hold = step_rate_.steps(180, 150);
     }
