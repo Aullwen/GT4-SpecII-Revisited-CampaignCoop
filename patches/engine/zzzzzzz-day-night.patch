@@ -7162,10 +7162,10 @@ index 2dc4ac9..f763461 100644
      struct PrePlaced {
          const DrawItem* item;
 diff --git a/src/render/warm_keys.cpp b/src/render/warm_keys.cpp
-index 564888c..e13848a 100644
+index 564888c..95db286 100644
 --- a/src/render/warm_keys.cpp
 +++ b/src/render/warm_keys.cpp
-@@ -262,6 +262,20 @@ void add_ghost_passes(std::vector<PipelineKey>& keys) {
+@@ -262,6 +262,24 @@ void add_ghost_passes(std::vector<PipelineKey>& keys) {
          }
  }
  
@@ -7180,13 +7180,17 @@ index 564888c..e13848a 100644
 +                        PipelineKey k = pass(b, c, depth_write, a, stencil);
 +                        k.plain = k.beams = true;
 +                        keys.push_back(k);
++                        k.clipped = true;
++                        keys.push_back(k);
++                        k.clipped = false, k.depth_bias = true;
++                        keys.push_back(k);
 +                    }
 +}
 +
  // The smaller targets of one sample (PipelineKey::offscreen): the off-screen particles (the scene's depth, their color and
  // transmittance, the composite), and in a multisampled view the reflection cube's faces and the menus' smaller pictures.
  void add_offscreen_passes(std::vector<PipelineKey>& keys, const WarmDevice& device) {
-@@ -371,6 +385,7 @@ std::vector<PipelineKey> warm_keys(const WarmDevice& device) {
+@@ -371,6 +389,7 @@ std::vector<PipelineKey> warm_keys(const WarmDevice& device) {
      add_frame_alpha_passes(all, device);
      add_special_passes(all);
      if (device.half_samples) add_ghost_passes(all);
