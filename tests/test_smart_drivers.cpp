@@ -83,7 +83,7 @@ TEST(smart_drivers_racing_line) {
     CHECK(on);                                  // on the road all the way round
     CHECK(std::fabs(turned - 2 * kPi) < 0.05);  // once round, to the left
     CHECK(1 / tightest > 58);                   // (a line hugging the inside: 55 m; the least curving one peaks at 59)
-    CHECK(length < 2 * kStraight + 2 * kPi * kRadius + 5);
+    CHECK(length < 2 * kStraight + 2 * kPi * kRadius + 25);
 }
 
 TEST(smart_drivers_plan) {

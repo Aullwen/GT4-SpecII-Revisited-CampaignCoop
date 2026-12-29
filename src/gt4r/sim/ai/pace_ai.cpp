@@ -155,7 +155,8 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
         // (accelerated: the gradient taken at a point carried on past the last step, Nesterov's way; bounds enforced each step)
         std::vector<F> t(q), dd(q), yy(q), e(q);
         for (size_t k = 0; k < q; ++k) dd[k] = yy[k] = d[k * stride], t[k] = clampf(turn(k * stride, stride), F(-1.4f), F(1.4f));
-        const F rate = F(knob(11, 0.06f));
+        const F rate = F(knob(11, 0.05f));
+        const F h = kStep * ee::int_to_f(s32(stride)), shorter = F(knob(22, 0.0002f)) * h * h; // (the length's share: its gradient is the line's bend)
         for (int it = 0; it < iters; ++it) {
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q;
@@ -166,7 +167,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
             const F by = rate * kStep * ee::int_to_f(s32(stride));
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q, i = k * stride;
-                const F g = e[a] + e[c] - (kTwo - t[k] * t[k]) * e[k];
+                const F g = e[a] + e[c] - (kTwo - t[k] * t[k]) * e[k] - shorter * e[k];
                 const F next = clampf(yy[k] - g * by, lo[i], hi[i]);
                 yy[k] = clampf(next + (next - dd[k]) * carry, lo[i], hi[i]);
                 dd[k] = next;
@@ -921,6 +922,12 @@ bool pace_drive(const PaceSelf& c, PaceCar& st, const PaceShared& sh, std::span<
                            c.wall, F(3.0f) < -ev && F(0.9f) < brk};
         for (size_t k = 0; k < 6; ++k)
             if (w[k]) f |= 1;
+        static const bool log = std::getenv("GT4R_PACE_STEPS") != nullptr; // (dev)
+        if (log && (f & 1 || i0 % 8 == 0) && st.used[i0] == kZero)
+            std::fprintf(stderr, "step lap %d s %.1f i %zu v %.1f plan %.1f k %+.4f e %+.2f psi %+.3f yaw %+.3f want %+.3f fs %.2f rs %.2f thr %.2f brk %.2f why %d%d%d%d%d%d room %.1f %.1f\n", me.lap,
+                         double(me.course.host()), i0, double(v.host()) * 3.6, double(prof.v[i0].host()) * 3.6, double(p0.kappa.host()), double(e.host()), double(psi.host()),
+                         double(c.yaw_rate.host()), double(rdes.host()), double(fs.host()), double(rs.host()), double(thr.host()), double(brk.host()), w[0], w[1], w[2], w[3], w[4], w[5],
+                         double(p0.room_l.host()), double(p0.room_r.host()));
         st.seen[i0] |= f;
         const F u = fs < rs ? rs : fs;
         if (st.used[i0] < u) st.used[i0] = u;
