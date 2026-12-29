@@ -2786,8 +2786,8 @@ RaceWorld::Scene RaceWorld::collect(std::span<const race::CarState> cars, const 
     }
     render::DrawOptions& o = s.options;
     o = draw_options(*course_, far, !app_.db()->prologue());
-    // (The optional full lighting has the cars' headlights among its own lights.)
-    if (tod_.active() && look.lamps > 0 && !skip_headlamp_pool) o.beams = head_beams(cars, pose.eye, look.lamps);
+    // (With the optional full lighting too: its own headlights hardly show on a course darkened by the hour.)
+    if (tod_.active() && look.lamps > 0) o.beams = head_beams(cars, pose.eye, look.lamps);
     const float scale = course_->color_scale();
     race::draw_at_picture_scale(o, scale);
     race::light_at_picture_scale(m.items, 0, scale);
