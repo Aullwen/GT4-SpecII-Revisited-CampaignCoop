@@ -23,20 +23,29 @@ F sqr(F v) { return v * v; }
 // The model's cornering grip at speed v (m/s^2).
 F lat_at(const PaceModel& m, F v) { return m.lat * (kOne + m.lat_k * v * v); }
 
-// The closed polyline (xs, ys) again with a point every kStep metres along its own length.
+// The closed polyline (xs, ys) again with a point about every kStep metres along its own length: evenly, the last as far from the
+// first as the others from each other (the line's search takes them so; a short step left over there bent the line at its start).
 void resample(std::vector<F>& xs, std::vector<F>& ys) {
     std::vector<F> ox, oy;
     const size_t q = xs.size();
+    F total = kZero;
+    for (size_t i = 0; i < q; ++i) {
+        const size_t j = (i + 1) % q;
+        total = total + ee::sqrt(sqr(xs[j] - xs[i]) + sqr(ys[j] - ys[i]));
+    }
+    const s32 count = ee::to_int(total / kStep + kHalf);
+    if (count < 1) return;
+    const F step = total / ee::int_to_f(count);
     F carry = kZero; // the length along the current piece where the next point lies
     for (size_t i = 0; i < q; ++i) {
         const size_t j = (i + 1) % q;
         const F ex = xs[j] - xs[i], ey = ys[j] - ys[i];
         const F len = ee::sqrt(ex * ex + ey * ey);
         F at = carry;
-        while (at < len) {
+        while (at < len && s32(ox.size()) < count) {
             const F u = at / len;
             ox.push_back(xs[i] + ex * u), oy.push_back(ys[i] + ey * u);
-            at = at + kStep;
+            at = at + step;
         }
         carry = at - len;
     }

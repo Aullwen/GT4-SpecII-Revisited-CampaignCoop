@@ -72,13 +72,14 @@ TEST(smart_drivers_racing_line) {
     if (!path.ok()) return;
     double length = 0, tightest = 0, turned = 0;
     bool on = true;
+    const sim::ai::PacePoint* at = nullptr;
     for (const sim::ai::PacePoint& p : path.p) {
         length += p.len.host(), turned += p.kappa.host() * p.len.host();
-        tightest = std::max(tightest, std::fabs(double(p.kappa.host())));
+        if (const double k = std::fabs(double(p.kappa.host())); tightest < k) tightest = k, at = &p;
         if (std::fabs(off_center(p.x.host(), p.y.host())) > kHalfWidth) on = false;
         if (p.room_l.host() < 0 || p.room_r.host() < 0) on = false;
     }
-    std::printf("  %zu points, %.1f m, tightest %.1f m\n", path.p.size(), length, 1 / tightest);
+    std::printf("  %zu points, %.1f m, tightest %.1f m at (%.1f, %.1f)\n", path.p.size(), length, 1 / tightest, double(at->x.host()), double(at->y.host()));
     CHECK(on);                                  // on the road all the way round
     CHECK(std::fabs(turned - 2 * kPi) < 0.05);  // once round, to the left
     CHECK(1 / tightest > kRadius);              // wider than the road's middle
