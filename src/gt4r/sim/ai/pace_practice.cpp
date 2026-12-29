@@ -95,7 +95,7 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     const double lap_guess = double(path.lap.host()) / 35.0;
     const int whole = std::clamp(int(budget / lap_guess), 8, 28);
     static const int f0 = std::getenv("GT4R_PACE_FIRST") ? std::atoi(std::getenv("GT4R_PACE_FIRST")) : 12, s0 = std::getenv("GT4R_PACE_SECOND") ? std::atoi(std::getenv("GT4R_PACE_SECOND")) : 8; // (dev)
-    const int first = std::max(4, whole * f0 / 28), second = whole * s0 / 28, keep = whole >= 20 ? 3 : 1;
+    const int first = std::max(4, whole * f0 / 28), second = whole * s0 / 28, keep = whole >= 20 ? 2 : 1;
     std::vector<std::pair<double, PaceProfile>> tops; // (the quickest first)
     std::vector<s8> best_hit;
     double best_score = 1e30;
@@ -109,6 +109,7 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
     const double limit = std::max(budget * 2, double(path.lap.host()) / 5.0 * 4);
     static const bool log = std::getenv("GT4R_PACE_LOG") != nullptr; // (dev)
     const auto begin_trials = [&] {
+        if (cuts.size() > 1) tops.insert(tops.begin(), {0.0, put_together()});
         PaceProfile eased = tops[0].second, wide = tops[0].second;
         for (F& v : eased.scale) v = v * F(0.985f);
         pace_speeds(path, eased, top);
@@ -118,10 +119,52 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
         *prof = tops[0].second, trial_laps = 0, trial_score = 0;
         forget();
     };
+    // Each corner's best attempt: the lap cut in stretches at the plan's fastest points, each stretch's time a lap, and the plan
+    // that drove it quickest (with 0.03 s for every point over the limit).
+    std::vector<size_t> cuts;
+    std::vector<double> at(n, -1);
+    std::vector<std::pair<double, PaceProfile>> pieces;
+    const auto cut_up = [&] {
+        const size_t reach = 40;
+        for (size_t i = 0; i < n; ++i) {
+            bool peak = cuts.empty() || i - cuts.back() > reach;
+            for (size_t q = 1; q <= reach && peak; ++q)
+                if (prof->v[i] < prof->v[(i + q) % n] || prof->v[i] < prof->v[(i + n - q) % n]) peak = false;
+            if (peak) cuts.push_back(i);
+        }
+        pieces.assign(cuts.size(), {1e30, {}});
+    };
+    const auto keep_pieces = [&] { // (`at`: when each point was last passed)
+        for (size_t c = 0; c < cuts.size(); ++c) {
+            const size_t a = cuts[c], b = cuts[(c + 1) % cuts.size()];
+            double took = at[b] - at[a];
+            if (at[a] < 0 || at[b] < 0 || took <= 0) continue; // (the stretch over the line: the lap before's end is gone)
+            for (size_t i = a; i != b; i = (i + 1) % n) took += 0.03 * (st.seen[i] & 1);
+            if (took < pieces[c].first) pieces[c] = {took, *prof};
+        }
+    };
+    const auto put_together = [&] {
+        PaceProfile p = tops[0].second;
+        for (size_t c = 0; c < cuts.size(); ++c) {
+            if (pieces[c].first > 1e29) continue;
+            for (size_t i = cuts[c]; i != cuts[(c + 1) % cuts.size()]; i = (i + 1) % n) {
+                p.scale[i] = pieces[c].second.scale[i];
+                if (!p.aim.empty()) p.aim[i] = pieces[c].second.aim.empty() ? F() : pieces[c].second.aim[i];
+            }
+        }
+        pace_speeds(path, p, top);
+        return p;
+    };
+    s32 was_idx = -1;
     double t = 0;
     for (u64 k = 0; t < limit; ++k, t = double(k) * a_step) {
         field.step(session, in);
         const int now = session.cars()[0].lap;
+        if (st.driving && st.idx != was_idx) {
+            if (was_idx >= 0)
+                for (size_t i = size_t(was_idx); i != size_t(st.idx) && (size_t(st.idx) + n - i) % n < 20;) i = (i + 1) % n, at[i] = t;
+            was_idx = st.idx;
+        }
         if (now <= lap) continue;
         lap = now;
         const double seconds = t - lap_start;
@@ -146,6 +189,8 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
             if (at != tops.end() || int(tops.size()) < keep) tops.insert(at, {score, *prof});
             if (int(tops.size()) > keep) tops.pop_back();
             if (score < best_score) best_score = score, best_hit = st.hit;
+            if (cuts.empty()) cut_up();
+            keep_pieces();
         }
         if (part2 < 0) std::fill(st.hit.begin(), st.hit.end(), s8(0)); // (the first part does not move its aim)
         pace_learn(path, *prof, st, top);
@@ -158,7 +203,7 @@ std::shared_ptr<const PaceProfile> practice(Session& session, Field& field, cons
             continue;
         }
         part2 = done, clean = 0;
-        *prof = tops[0].second;
+        *prof = cuts.size() > 1 ? put_together() : tops[0].second;
         prof->aim.assign(n, F());
         st.hit = best_hit;
         pace_keep_off(path, *prof, st);

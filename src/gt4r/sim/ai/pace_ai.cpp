@@ -147,8 +147,13 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
         if (lo[i] <= kZero) lo[i] = ee::max(lo[i], -most); // (a point out of the corridor goes back into it at once)
         if (kZero <= hi[i]) hi[i] = ee::min(hi[i], most);
     }
-    std::vector<F> d(m);
-    for (size_t i = 0; i < m; ++i) d[i] = clampf(kZero, lo[i], hi[i]);
+    std::vector<F> d(m), bend(m); // (bend: the square of the curvature over 64 m)
+    for (size_t i = 0; i < m; ++i) {
+        F s = kZero;
+        for (size_t k = 0; k <= 16; ++k) s = s + turn((i + m + k * 2 - 16) % m, 1);
+        const F k = s / (F(17.0f) * kStep);
+        d[i] = clampf(kZero, lo[i], hi[i]), bend[i] = k * k;
+    }
     auto solve = [&](size_t stride, int iters) {
         const size_t q = m / stride;
         if (q < 16) return;
@@ -156,7 +161,11 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
         std::vector<F> t(q), dd(q), yy(q), e(q);
         for (size_t k = 0; k < q; ++k) dd[k] = yy[k] = d[k * stride], t[k] = clampf(turn(k * stride, stride), F(-1.4f), F(1.4f));
         const F rate = F(knob(11, 0.05f));
-        const F h = kStep * ee::int_to_f(s32(stride)), shorter = F(knob(22, 0.0002f)) * h * h; // (the length's share: its gradient is the line's bend)
+        // (the length's share, whose gradient is the line's bend: more where the road turns tightly, where the time a wider line
+        // takes to go round outweighs its speed)
+        const F h = kStep * ee::int_to_f(s32(stride));
+        std::vector<F> shorter(q);
+        for (size_t k = 0; k < q; ++k) shorter[k] = ee::min((F(knob(22, 0.0f)) + F(knob(26, 0.5f)) * bend[k * stride]) * h * h, F(3.0f));
         for (int it = 0; it < iters; ++it) {
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q;
@@ -167,7 +176,7 @@ void racing_line(std::vector<F>& xs, std::vector<F>& ys, const PaceRoad& road, F
             const F by = rate * kStep * ee::int_to_f(s32(stride));
             for (size_t k = 0; k < q; ++k) {
                 const size_t a = (k + q - 1) % q, c = (k + 1) % q, i = k * stride;
-                const F g = e[a] + e[c] - (kTwo - t[k] * t[k]) * e[k] - shorter * e[k];
+                const F g = e[a] + e[c] - (kTwo - t[k] * t[k]) * e[k] - shorter[k] * e[k];
                 const F next = clampf(yy[k] - g * by, lo[i], hi[i]);
                 yy[k] = clampf(next + (next - dd[k]) * carry, lo[i], hi[i]);
                 dd[k] = next;
@@ -971,6 +980,7 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
     const size_t n = path.p.size();
     if (st.seen.size() != n) return 0;
     std::vector<F> mult(n, kOne);
+    if (st.most.size() != n) st.most.assign(n, F(1.6f));
     int over = 0;
     for (size_t i = 0; i < n; ++i) {
         if (!(st.seen[i] & 1)) continue;
@@ -980,6 +990,8 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
             const size_t j = path.wrap(s64(i) - k);
             const F cut = kOne - F(knob(6, 0.04f)) * (kOne - ee::int_to_f(s32(k)) * F(0.04f));
             if (cut < mult[j]) mult[j] = cut;
+            // (and not raised past halfway to where it went over again)
+            st.most[j] = ee::min(st.most[j], prof.scale[j] * (kOne + cut) * kHalf);
         }
     }
     for (size_t i = 0; i < n; ++i) {
@@ -997,7 +1009,7 @@ int pace_learn(const PacePath& path, PaceProfile& prof, PaceCar& st, F top) {
         if (most < F(knob(4, 0.88f))) mult[i] = F(knob(2, 1.025f));
         else if (most < F(knob(5, 0.97f))) mult[i] = F(knob(3, 1.008f));
     }
-    for (size_t i = 0; i < n; ++i) prof.scale[i] = clampf(prof.scale[i] * mult[i], F(0.55f), F(1.6f));
+    for (size_t i = 0; i < n; ++i) prof.scale[i] = clampf(prof.scale[i] * mult[i], F(0.55f), ee::max(F(0.55f), st.most[i]));
     pace_keep_off(path, prof, st);
     std::fill(st.seen.begin(), st.seen.end(), u8(0));
     std::fill(st.used.begin(), st.used.end(), kZero);

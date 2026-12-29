@@ -131,6 +131,7 @@ struct PaceCar {
     std::vector<u8> seen;
     std::vector<F> used;
     std::vector<s8> hit;
+    std::vector<F> most; // the highest speed scale left to try there
     F last_v;
 };
 
