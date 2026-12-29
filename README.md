@@ -216,6 +216,7 @@ files, and the tools that check them.
 ## Documents
 
 - [docs/PLAYING.md](docs/PLAYING.md): starting, controls, what works, known problems
+- [docs/MOD_GUIDE.md](docs/MOD_GUIDE.md): complete example mods for tracks and cars, ready to copy
 - [docs/MODDING.md](docs/MODDING.md): making mods: cars, makers, wheels, courses, events, texture packs
 - [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md): what this release has
 - [docs/BUILDING.md](docs/BUILDING.md): building on each platform
