@@ -5911,6 +5911,7 @@ public:
     }
 
     bool follows_aspect() const override { return race_ != nullptr; } // (Drive's lists are the app's own page)
+    bool takes_dropped_mod() const override { return !follows_aspect(); }
     bool view_fills_narrow() const override { return race_ != nullptr && !quick_; } // (the race's menus: at 4:3 at least)
     bool active_race() const override {
         return race_ && !quick_ && !paused_ && !replay_paused_ && !editor_ && !free_photo_ && !export_ && !results_shown();

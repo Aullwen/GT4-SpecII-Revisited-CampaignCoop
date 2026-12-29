@@ -168,6 +168,7 @@ public:
     }
     // The menu pages are the game's own pictures: they take the picture's shape, as its menus do.
     bool follows_aspect() const override { return face_ != nullptr; }
+    bool takes_dropped_mod() const override { return !follows_aspect(); }
     bool holds_dynamic_resolution() const override { return face_ != nullptr; }
     bool presence(App&, net::PresenceText& t) override {
         const rv::Session& s = net::lobby().session();
@@ -379,7 +380,7 @@ private:
         net::Lobby& l = net::lobby();
         if (!replay_open_ && watch_frame()) return; // (a race asked to be watched waits for a replay's end)
         l.poll(); // (its events come to session_event through Lobby::observe)
-        if (cars_) cars_->warm(1500); // (the car picker's figures, before it is opened)
+        if (cars_ && cars_->warm(1500)) warm_rules(1500); // (the car picker's figures and who may race, before it is opened)
         if (courses_mods_ != app_.mods_generation() && app_.db() && app_.vfs()) add_mod_courses(courses_); // (a course came from the host)
         if (l.closed()) {
             l.end();
@@ -1487,7 +1488,15 @@ private:
         options.title = "ONLINE BATTLE: CPU CAR " + std::to_string(i + 1);
         options.favorites = rt_.game().favorite_cars;
         options.now = {cpu_choices_[size_t(i)].label, cpu_choices_[size_t(i)].paint};
-        options.allowed = [](const CarCatalog::Car& c) { return net::lobby().patch_problem(c.label).empty(); };
+        const auto allowed = [](const CarCatalog::Car& c) { return net::lobby().patch_problem(c.label).empty(); };
+        options.allowed = allowed;
+        options.refresh = [allowed, seen = discs_key()](CarPickerOptions& o) mutable {
+            if (std::string now = discs_key(); now == seen) return false;
+            else seen = std::move(now);
+            o.allowed = allowed; // (asked again: a player came or left)
+            return true;
+        };
+        options.remark = kEligibleOnly;
         options.keep_open = [](App&) {
             net::Lobby& l = net::lobby();
             l.poll();
@@ -1940,7 +1949,7 @@ private:
             if (speed <= 0) speed = s.top_speed_kmh;
             if (torque <= 0) torque = s.torque_kgfm;
         }
-        if (figures_.size() > 64) figures_.clear();
+        if (figures_.size() > 1024) figures_.clear(); // (a whole garage, for the picker)
         return figures_[key] = {power, weight, speed, torque};
     }
     // A card's lines: the car, its figures as raced (a garage car's tuned; the catalog's when they cannot be worked out), its
@@ -2179,8 +2188,103 @@ private:
         std::vector<int> out;
         if (!net::lobby().host_member().limits.garage_cars) return out;
         for (size_t k = 0; k < garage_.size(); ++k)
-            if (net::lobby().patch_problem(garage_[k].choice.label).empty()) out.push_back(int(k));
+            if (net::lobby().patch_problem(garage_[k].choice.label).empty() && garage_fits(k)) out.push_back(int(k));
         return out;
+    }
+
+    // ---- The cars the lobby's rules let race: the picker lists these alone. The rules are net::limits_problem's.
+
+    static constexpr const char* kEligibleOnly = "Only showing cars eligible in this lobby";
+    // The players' discs, whose patches decide some cars (net::Lobby::patch_problem).
+    static std::string discs_key() {
+        net::Lobby& l = net::lobby();
+        std::string k(1, char('0' + int(l.our_disc)));
+        for (int i = 0; i < l.count(); ++i) k += char('0' + int(l.member(i).disc));
+        return k;
+    }
+    // Everything the cars allowed go by: another key, other cars.
+    std::string rules_key() const {
+        const net::LobbyLimits& r = net::lobby().host_member().limits;
+        std::string k = discs_key() + ':' + std::to_string(r.max_power) + ':' + std::to_string(r.tires) + (r.garage_cars ? 'g' : '-') + (r.any_car ? 'a' : 'f');
+        if (!r.any_car)
+            for (const std::string& label : merged_favorites(app_.config(), rt_.game().favorite_cars)) k += ',' + label;
+        return k;
+    }
+    // The tires a car as sold can race on, front and rear: its own, then each kind it can be put on. Read once a car.
+    const std::vector<std::array<int, 2>>& tire_sets(const std::string& label) const {
+        if (sets_mods_ != app_.mods_generation()) sets_.clear(), sets_mods_ = app_.mods_generation();
+        const auto [it, fresh] = sets_.try_emplace(label);
+        const net::Lobby& l = net::lobby();
+        if (fresh && l.tires_of) {
+            net::CarChoice c;
+            c.label = label;
+            it->second.push_back(l.tires_of(c));
+            for (int k : l.tire_choices ? l.tire_choices(c) : std::vector<int>{}) c.tire = k, it->second.push_back(l.tires_of(c));
+        }
+        return it->second;
+    }
+    bool tires_fit(const std::string& label, u16 mask) const {
+        if ((mask & net::kAllTires) == net::kAllTires) return true;
+        const std::vector<std::array<int, 2>>& sets = tire_sets(label);
+        return sets.empty() || std::any_of(sets.begin(), sets.end(), [&](const std::array<int, 2>& t) { return tires_allowed(t, mask); });
+    }
+    bool car_fits(const CarCatalog::Car& c, const std::set<std::string>& favorites) const {
+        const net::LobbyLimits& r = net::lobby().host_member().limits;
+        if (!r.any_car && !favorites.count(c.label)) return false;
+        if (!net::lobby().patch_problem(c.label).empty()) return false;
+        if (r.max_power && cars_ && int(cars_->display_ps(c)) > int(r.max_power)) return false;
+        return tires_fit(c.label, r.tires);
+    }
+    // A garage car's own side of the rules, worked out once.
+    struct GarageRules {
+        bool known = false, races = true; // races: its parts and settings are ones a lobby takes
+        float power = 0;
+        std::array<int, 2> tires{-1, -1};
+    };
+    const GarageRules& garage_rules(size_t k) const {
+        if (garage_rules_.size() != garage_.size()) garage_rules_.assign(garage_.size(), {});
+        GarageRules& g = garage_rules_[k];
+        if (g.known) return g;
+        g.known = true;
+        const net::Lobby& l = net::lobby();
+        net::CarChoice c = garage_[k].choice;
+        if (l.digest_car) c.digest = l.digest_car(c);
+        if (l.check_car) g.races = l.check_car(c, net::LobbyLimits{}).empty();
+        if (l.power_of) g.power = l.power_of(c);
+        if (l.tires_of) g.tires = l.tires_of(c);
+        return g;
+    }
+    bool garage_fits(size_t k) const {
+        const net::LobbyLimits& r = net::lobby().host_member().limits;
+        const GarageRules& g = garage_rules(k);
+        return g.races && !(r.max_power && int(g.power) > int(r.max_power)) && ((r.tires & net::kAllTires) == net::kAllTires || tires_allowed(g.tires, r.tires));
+    }
+    // Works the rules' side of more cars out for about `budget_us`, so that the picker opens at once.
+    void warm_rules(int budget_us) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(budget_us);
+        const auto more = [&] { return std::chrono::steady_clock::now() < end; };
+        for (size_t k = 0; k < garage_.size() && more(); ++k) (void)garage_rules(k);
+        if ((net::lobby().host_member().limits.tires & net::kAllTires) == net::kAllTires) return;
+        if (sets_mods_ != app_.mods_generation() || sets_warmed_ > cars_->cars().size()) sets_warmed_ = 0;
+        while (sets_warmed_ < cars_->cars().size() && more()) (void)tire_sets(cars_->cars()[sets_warmed_++].label);
+    }
+    // The picker's cars by the rules as they are now.
+    void eligible_cars(CarPickerOptions& o) {
+        favorites_ = merged_favorites(app_.config(), rt_.game().favorite_cars);
+        o.allowed = [this, favorites = std::set<std::string>(favorites_.begin(), favorites_.end())](const CarCatalog::Car& c) { return car_fits(c, favorites); };
+        // The Garage tab: the garage's cars the host lets race, chosen as built.
+        const std::vector<int> garage = usable_garage();
+        o.garage.clear();
+        for (int k : garage) {
+            const net::CarChoice& c = garage_[size_t(k)].choice;
+            const Figures f = figures_of(c); // (as built: its tuned parts)
+            o.garage.push_back({c.label, c.paint, "", k, f.power, f.weight, f.top_speed, f.torque});
+        }
+        o.garage_chosen = [this, garage](int i) {
+            take_garage(garage[size_t(i)]);
+            announce();
+            remember();
+        };
     }
     // A garage car (its place in garage_), or the disc car last chosen.
     void take_garage(int at) {
@@ -2198,31 +2302,22 @@ private:
     }
     void open_car_picker() {
         if (!cars_) return;
-        favorites_ = merged_favorites(app_.config(), rt_.game().favorite_cars);
         CarPickerOptions o;
         o.title = "ONLINE BATTLE: YOUR CAR";
         o.favorites = rt_.game().favorite_cars;
         o.now = {choice_.garage ? disc_label_ : choice_.label, choice_.garage ? disc_paint_ : choice_.paint};
-        // (the favorites alone when the host says so; not the PSP patch's cars while a player lacks it)
-        const bool any = net::lobby().host_member().limits.any_car;
-        std::set<std::string> favorites(favorites_.begin(), favorites_.end());
-        o.allowed = [any, favorites](const CarCatalog::Car& c) { return (any || favorites.count(c.label) > 0) && net::lobby().patch_problem(c.label).empty(); };
+        eligible_cars(o);
+        o.refresh = [this, seen = rules_key()](CarPickerOptions& now) mutable {
+            if (std::string key = rules_key(); key == seen) return false;
+            else seen = std::move(key);
+            eligible_cars(now); // (the host changed them, a player came or left, a favorite was marked)
+            return true;
+        };
+        o.remark = kEligibleOnly;
         o.keep_open = [](App&) {
             net::Lobby& l = net::lobby();
             l.poll();
             return !l.closed() && (!l.active() || l.session().in_lobby());
-        };
-        // The Garage tab: the garage's cars the host lets race, chosen as built.
-        const std::vector<int> garage = usable_garage();
-        for (int k : garage) {
-            const net::CarChoice& c = garage_[size_t(k)].choice;
-            const Figures f = figures_of(c); // (as built: its tuned parts)
-            o.garage.push_back({c.label, c.paint, "", k, f.power, f.weight, f.top_speed, f.torque});
-        }
-        o.garage_chosen = [this, garage](int i) {
-            take_garage(garage[size_t(i)]);
-            announce();
-            remember();
         };
         show_picker(std::move(o), [this](const PickedCar& c) {
             take_garage(kDiscCar);
@@ -2435,7 +2530,12 @@ private:
         const u16 mask = net::lobby().host_member().limits.tires;
         const std::array<int, 2> now = our_tires();
         if (tires_allowed(now, mask)) return false;
-        const std::vector<int> ok = allowed_tire_choices(mask);
+        std::vector<int> ok = allowed_tire_choices(mask);
+        // (a kind the car has for one axle alone may leave the other on tires that are not allowed)
+        if (const auto& of = net::lobby().tires_of) {
+            net::CarChoice c = choice_;
+            std::erase_if(ok, [&](int k) { return c.tire = k, !tires_allowed(of(c), mask); });
+        }
         if (ok.empty()) return false;
         int best = ok.front();
         for (int k : ok)
@@ -2504,6 +2604,7 @@ private:
         if (picker_ && (picker_->done() || page() != picker_page_ || !net::lobby().session().in_lobby())) end_search(), picker_.reset();
         if (page() == kPageStart ? face_list_ != FaceList::Local : face_list_ == FaceList::Local) face_list_ = FaceList::None;
         if (page() == kPageStart && face_ask_) face_ask_.reset();
+        if (picker_) picker_->refresh();
         if (picker_ && picker_->take_search()) begin_search();
 
         const bool typing = face_typing();
@@ -3062,7 +3163,7 @@ private:
         v.list("cards", std::move(cards));
     }
     void face_picker(menu::LobbyView& v) {
-        face_list(v, "picker" + std::to_string(picker_->serial()), picker_->title(), picker_->subtitle(), false, picker_->focus_row());
+        face_list(v, "picker" + std::to_string(picker_->serial()), picker_->title(), picker_->subtitle() + (picker_->remark().empty() ? "" : "   " + picker_->remark()), false, picker_->focus_row());
         v.lists["rows"] = picker_->rows();
         const LobbyCarPicker::Car& c = picker_->car();
         if (c.label.empty()) return;
@@ -3400,6 +3501,10 @@ private:
     std::array<CarIcon, 6> grid_icons_; // their fallback pictures
     TrackPreview track_; // course maps and lengths
     std::map<std::string, Figures> figures_; // a car as raced
+    mutable std::map<std::string, std::vector<std::array<int, 2>>> sets_; // tire_sets
+    mutable u32 sets_mods_ = 0;
+    size_t sets_warmed_ = 0;
+    mutable std::vector<GarageRules> garage_rules_;
     // Lobby chat (draw_chat).
     bool chat_open_ = false, chat_open_request_ = false;
     std::string chat_input_;

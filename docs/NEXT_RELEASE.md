@@ -10,6 +10,12 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 
 <!-- POST: start -->
 
+### Online
+- **The car picker only shows cars the lobby allows**: the host's power limit, tires, favorites and garage rules, and the PSP cars and LM Restoration patches. It follows along while it is open when the host changes a rule or a player comes or goes. The CPU cars' picker lists the cars everyone in the lobby has
+
+### Mods
+- **A mod's ZIP can be dropped on any R-Spec menu**, not only on Settings
+- **The Mods page counts a mod's courses**, and a mod's own page says where each one is in Arcade and Gran Turismo mode ("World Circuits, after the game's own courses")
 
 <!-- POST: end -->
 
