@@ -28,7 +28,30 @@
   <a href="https://www.paypal.com/paypalme/sxdot"><img src="https://img.shields.io/badge/PayPal-sxdot-003087?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" height="50"></a>
 </p>
 
-# GT4 R-Spec
+# GT4 R-Spec: co-op campaign fork
+
+> [!WARNING]
+> **Work in progress, experimental.** The co-op campaign is still being made and has not been tested in the game yet. It is not
+> ready to play.
+
+**The goal of this fork:** play Gran Turismo mode's events online with friends, as one team against the CPU cars (3 against 6, for
+example), on top of [GT4 R-Spec](https://github.com/sxdot/GT4-SpecII-Revisited).
+
+What it aims for:
+
+- **One team against the CPU**: 100 points for each car of the other team behind you, 50 more for finishing first. The team with the
+  most points wins.
+- **Everyone keeps their own game**: your garage, credits, purchases and settings stay in your own save.
+- **Your own car**: each player buys and tunes theirs. The host picks the event, and the event's rules decide which cars may enter.
+- **No balancing**: no performance rating, no car slowed down.
+- **Everything GT4 R-Spec does keeps working.** Each player needs their own disc image; there is no game data here.
+
+This is a personal, unofficial project. All credit for GT4 R-Spec goes to its authors. Everything below is their README: its
+downloads, site, Discord and donation links are the original project's, and those downloads do not have the co-op campaign.
+
+---
+
+## About GT4 R-Spec
 
 *Known as GT4 SpecII Revisited up to version 1.1.1.*
 
