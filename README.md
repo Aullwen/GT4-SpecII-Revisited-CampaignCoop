@@ -28,7 +28,46 @@
   <a href="https://www.paypal.com/paypalme/sxdot"><img src="https://img.shields.io/badge/PayPal-sxdot-003087?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" height="50"></a>
 </p>
 
-# GT4 R-Spec
+# GT4 R-Spec: co-op campaign fork
+
+> [!WARNING]
+> **Work in progress, experimental.** This fork adds an online co-op campaign to
+> [GT4 R-Spec](https://github.com/sxdot/GT4-SpecII-Revisited). It compiles and its automatic tests pass, but **the campaign has
+> not been raced with a real disc yet**: expect bugs. It writes credits and progress into your saved game, so **back up your
+> saves first**.
+
+**The idea:** the players of an online lobby race an event of Gran Turismo mode as one team against its CPU cars, 3 against 6
+for example.
+
+| | |
+|---|---|
+| Points | 100 for each car of the other team behind you, 50 more for finishing first. The team with the most points wins |
+| Your save | Your own garage, credits, license and progress; nothing of it is shared |
+| Your car | One of your garage that the event's own rules allow. No performance rating, no balancing |
+| The team wins | Everyone who finishes gets the event's first prize, and the event counts as won |
+| The team loses | Everyone who finishes gets half the prize of their own place |
+
+**To try it**
+
+1. Every player needs this fork, built from the same commit ([Building](#building)), and their own disc image of the same
+   region. The downloads of GT4 R-Spec do not have the campaign.
+2. Open *Online battle* and host or join a lobby.
+3. The host turns on *Campaign event* and chooses the event, the race and the number of CPU cars.
+4. Everyone chooses a garage car and readies up; the host starts the race.
+
+**State**
+
+- [x] Points, gains and the exchange between two lobbies: written and unit tested
+- [ ] Written, to be tried with a disc: the events' list, the cars' and licenses' check, the CPU field, the score on screen, the
+  payment into the saved game
+- [ ] Not covered: championships, races against the clock, races of more than 99 laps, rolling starts
+
+More: [how to play it](docs/PLAYING.md#the-co-op-campaign), [its rules and design](docs/specs/campaign_coop.md). The campaign is off until the
+host turns it on. Everything below is GT4 R-Spec's own README; its downloads, site, Discord and donation links are the original project's.
+
+---
+
+## About GT4 R-Spec
 
 *Known as GT4 SpecII Revisited up to version 1.1.1.*
 
@@ -62,7 +101,7 @@ All of it is optional.
 - CPU drivers chosen car by car (mod cars too), with a CPU tires rule.
 - Car Rules for the host: power limit, garage cars, every car or favorites, nitrous, allowed tires.
 - Garage cars race online with their parts and settings, and every car's card shows its horsepower, top speed and weight as raced.
-- A co-op campaign: race Gran Turismo mode's events as a team against the CPU cars, each player with their own garage and saved game ([how](docs/PLAYING.md#the-co-op-campaign)).
+- A co-op campaign (this fork only, experimental): race Gran Turismo mode's events as a team against the CPU cars, each player with their own garage and saved game ([how](docs/PLAYING.md#the-co-op-campaign)).
 - Mod cars online: players without a car get it from gtmods.site or from its owner.
 - Pit stops for every car in big fields, with "Pitting in..." on everyone's screen.
 - An online leaderboard of the fastest laps on every track, offline laps included, viewable in the game and on [gtmods.site](https://gtmods.site/gt4-re-specii/leaderboards).
