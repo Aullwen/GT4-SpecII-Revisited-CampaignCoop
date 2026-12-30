@@ -23,6 +23,7 @@
 #include "gt4r/menu/runtime.h"
 #include "gt4r/net/identity.h"
 #include "gt4r/script/vm.h"
+#include "gt4r/sim/ai/grid.h"
 #include "gt4r/sim/program.h"
 #include "gt4r/sim/session.h"
 #include "net/relay_server.h"
@@ -136,6 +137,7 @@ bool online_setup(App& app) {
     net::CarBuilder* b = d.builder.get();
     l.digest_car = [b](const net::CarChoice& c) { return b->digest(c); };
     l.check_car = [b](const net::CarChoice& c, const net::LobbyLimits& limits) { return net::limits_problem(*b, c, limits, power_unit().factor, power_unit().name); };
+    l.check_opponent = [b](const net::CarChoice& c) { return b->opponent_problem(c); };
     db::SpecDb* sdb = app.db();
     l.build_car = [b, sdb](const net::CarChoice& c, const std::string& course) {
         const std::optional<sim::CourseRow> row = sim::course_row(*sdb, course);
@@ -151,6 +153,25 @@ bool online_setup(App& app) {
     online_mod_courses(app, l);
     online_mod_cars(app, l);
     return true;
+}
+
+std::vector<net::CarChoice> campaign_field(App& app, const std::string& event, int count) {
+    std::vector<net::CarChoice> out;
+    const OnlineDisc& d = online_side();
+    if (!d.builder || !app.db() || !app.vfs()) return out;
+    try {
+        gt3r::Vfs* vfs = app.vfs();
+        const db::RaceEvents events(*app.db(), [vfs](const std::string& path) { return vfs->read(path); });
+        const std::optional<db::RaceEvent> e = events.event(event);
+        if (!e) return out;
+        sim::ai::RaceRandom& random = sim::ai::race_random();
+        for (const db::Opponent& o : events.draw(*e, count, [&random] { return std::min(random.next().host(), 0.999999f); }))
+            if (net::lobby().patch_problem(o.car).empty()) // (a car a player's disc has another make of)
+                if (std::optional<net::CarChoice> c = d.builder->opponent(o, int(random.bits() >> 8 & 0x7F))) out.push_back(std::move(*c));
+    } catch (const std::exception& x) {
+        LOG_WARN("Online: the field of the event %s: %s", event.c_str(), x.what());
+    }
+    return out;
 }
 
 void online_power_unit(const menu::GameState& g) {

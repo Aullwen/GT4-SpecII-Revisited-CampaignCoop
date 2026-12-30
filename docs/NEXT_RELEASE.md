@@ -18,6 +18,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 ### Online
 - **The car picker only shows cars the lobby allows**: the host's power limit, tires, favorites and garage rules, and the PSP cars and LM Restoration patches. It follows along while it is open when the host changes a rule or a player comes or goes. The CPU cars' picker lists the cars everyone in the lobby has
 - **New car rules for the host**: minimum and maximum weight, drivetrain (RWD, FWD, AWD, 2WD, or by engine place: FR, FF, MR, RR) and the most front and rear downforce, under Race Rules > Car rules. Garage cars count with their parts and settings. Players on an older version do not see these rules, but the host's game still keeps a car that breaks them from starting
+- **Co-op campaign**: the lobby's players race an event of Gran Turismo mode as one team against its CPU cars, each with a car of their own garage. 100 points for every car of the other team behind you, 50 for the winner; the credits and the progress go into each player's own saved game. Everyone needs this version
 
 ### Mods
 - **A mod's ZIP can be dropped on any R-Spec menu**, not only on Settings
@@ -57,6 +58,7 @@ empty this file for the version after it. The [notes for us](#notes-for-us-not-f
 - **Smarter drivers:** the wait before the race on a phone, and loading a saved replay. A race with them cannot be suspended. They touch walls a little more often than the game's own drivers
 - **Both together:** built and unit tested, not raced here
 - **Windows, Android, macOS and iOS:** the new menus, lobby, spectating and online replays were only tried on Linux
+- **Co-op campaign:** the points, the gains and what travels are unit tested; it has not been raced with a disc yet (the events' list, the entry rules, the prizes into a save)
 - **Online:** real internet races with the new version, more than two players in replays and spectating, and a full race with a mod car's own sounds
 - **Touch and controllers:** the new keyboard, menus and lobby with a finger or a real pad
 - **From upstream:** mouse steering, rumble strength, pit stops in replays and the prize roulette were built but not played here

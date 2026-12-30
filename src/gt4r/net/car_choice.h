@@ -4,6 +4,7 @@
 // and the tires chosen; a garage car with its parts, its settings and its condition as well. Every machine builds the car
 // from its own disc, and the digest of the parameter block its converter makes of it must be the owner's.
 
+#include "gt4r/formats/db/race_events.h"
 #include "gt4r/net/online_race.h"
 #include "gt4r/sim/pit_tires.h"
 #include "gt4r/sim/program.h"
@@ -64,6 +65,12 @@ public:
     // Why a car received cannot race here ("" : it can): no such car or paint, a part that does not fit it, another digest
     // than its owner's.
     std::string problem(const CarChoice& c) const;
+    // A car of an event's field (the co-op campaign's CPU cars, net/campaign.h) with the parts and settings its pool gives it, as
+    // a CPU car travels; `paint` where the pool leaves it to the race. Nullopt: this disc cannot build it.
+    std::optional<CarChoice> opponent(const db::Opponent& o, int paint) const;
+    // Why such a car cannot race here ("": it can): no such car, or another than the host's. Its settings are not held to the
+    // settings pages' ranges, as `problem` holds a player's: the disc's own events go outside them.
+    std::string opponent_problem(const CarChoice& c) const;
     // The menus' figures of the car as raced: its power (PS) and weight (kg); 0 when it cannot be built.
     int power(const CarChoice& c) const; // whole PS, the fraction dropped (the host's power limit)
     float power_ps(const CarChoice& c) const; // to a hundredth, as the garage keeps it (the figure shown)

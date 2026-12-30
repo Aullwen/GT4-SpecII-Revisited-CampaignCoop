@@ -408,6 +408,8 @@ block carries the car's service after the record ("Service" above). Nothing is a
   the car races on a paved course, a mask of the kinds 0 .. 12 named by the race's words `Tire_00` .. `Tire_12`). The host's
   trailing tags follow its optional car choice: `u8 'T'`, u16 the tire mask only when restricted, then `u8 'P'`, u8 player
   limit. A reader stops at a tag it does not know.
+  The last, `u8 'E'`, is the co-op campaign's event and its last race's result, there only with one of them
+  ([campaign_coop.md](campaign_coop.md)).
 - **Each player's car**: a disc car from the app's car picker (`app/car_picker.h`; with the favorites rule, the player's
   favorites alone) in a paint of the car's, or a garage car of the saved game with its parts, settings and condition
   (`menu::garage_choices`); its gearbox and aids, and the game's steering aids (`menu::driving_aids`). An arcade car's

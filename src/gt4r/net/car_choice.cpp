@@ -1,6 +1,7 @@
 #include "gt4r/net/car_choice.h"
 
 #include "gt4r/formats/db/mod_car_parts.h"
+#include "gt4r/sim/ai/entrant.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/convert.h"
 #include "gt4r/sim/race_tires.h"
@@ -243,6 +244,27 @@ std::string CarBuilder::problem(const CarChoice& c) const {
     if (!here) return "the car cannot be built here";
     if (here != c.digest) return "the car is different on this disc";
     return {};
+}
+
+std::optional<CarChoice> CarBuilder::opponent(const db::Opponent& o, int paint) const {
+    CarChoice c;
+    c.label = o.car, c.garage = true;
+    if (!sim::ai::opponent_equipment(db_, program_, o, c.equipment)) return std::nullopt;
+    const int paints = std::clamp(sim::ai::choice_count(db_, c.equipment), 1, 128);
+    c.paint = u8(o.paint >= 0 && o.paint < sim::ai::paint_count(db_, c.equipment) ? o.paint : std::max(paint, 0) % paints);
+    c.equipment.set_b(0x18, c.paint);
+    c.condition[0x14] = 1; // (no wear: an event's cars have no odometer)
+    c.digest = digest(c);
+    if (!c.digest) return std::nullopt;
+    return c;
+}
+
+std::string CarBuilder::opponent_problem(const CarChoice& c) const {
+    std::string why;
+    if (!raced(c, 0, &why)) return why;
+    const u64 here = digest(c);
+    if (!here) return "the car cannot be built here";
+    return here == c.digest ? std::string() : "the car is different on this disc";
 }
 
 // A garage car's engine condition (its record's +0x498 block: engine +0x04, oil +0x08, no wear +0x14), as the garage's

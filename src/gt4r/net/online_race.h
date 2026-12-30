@@ -49,6 +49,8 @@ struct OnlineRace {
     RaceRules rules;
     std::vector<RaceCar> cars; // in grid order, the pole first
     int ours = 0;              // this machine's index in cars; -1: a race watched (`watch`)
+    // A co-op campaign's race (net/campaign.h): the event's RACE label; "": none.
+    std::string event;
     u16 round = 0;             // the lobby's round (the host's record): a car's service section of another race is not taken
     // The host, when spectators are allowed: the race as it goes to them (net/spectate.h WatchCard).
     Bytes card;

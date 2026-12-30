@@ -5394,7 +5394,7 @@ public:
             menus_ = chosen->menus, sequence_ = chosen->sequence, attract_ = chosen->attract;
             setup_.sequence = chosen->sequence;
             setup_.is_quick_race = chosen->quick_race;
-            keep_replay_ = chosen->keep_replay, below_ = chosen->below;
+            keep_replay_ = chosen->keep_replay, below_ = chosen->below, keep_outcome_ = chosen->keep_outcome;
             if (chosen->online) {
                 const Setup env = setup_from_env(); // (a scripted run: `drive`, `view`, `skip`, `hud`, `pit`)
                 setup_.auto_drive = setup_.auto_drive || env.auto_drive, setup_.view = env.view, setup_.hud = env.hud, setup_.pit = env.pit;
@@ -5479,6 +5479,17 @@ public:
                     } catch (const std::exception& e) {
                         LOG_WARN("Drive: the LAN race's row: %s", e.what());
                     }
+                    // A co-op campaign's race: the computer's cars driven as its event has them (the host's machine drives them).
+                    if (!setup_.online->event.empty()) try {
+                            if (const std::optional<db::RaceEvent> e = db::RaceEvents(*sdb, [vfs](const std::string& path) { return vfs->read(path); }).event(setup_.online->event)) {
+                                // (its rolling start's numbers left out: the race starts standing, every car at once)
+                                const sim::ai::Pace standing;
+                                setup_.pace = sim::ai::pace_for(*e);
+                                setup_.pace.standing_start = standing.standing_start, setup_.pace.start_speed = standing.start_speed, setup_.pace.start_delay = standing.start_delay;
+                            }
+                        } catch (const std::exception& e) {
+                            LOG_WARN("Drive: the campaign event's row: %s", e.what());
+                        }
                 }
             }
             // A reversed layout is its own course file (crs/r_<name>); one the disc does not have is
@@ -6048,6 +6059,7 @@ public:
         if (online_) {
             online_->frame(dt);
             online_ui_.frame(*online_, dt);
+            if (keep_outcome_ && campaign_final_.empty() && race_ && !online_->lost() && !online_->over() && online_->all_done()) campaign_final_ = campaign_cars(*online_, road_places());
             if (online_->over()) return leave_online(app, false); // (the host is back in its lobby)
             if (online_->watching() && race_)
                 if (const std::optional<net::s64> at = online_->take_entry()) race_->enter_race(*at), clock_ = 0;
@@ -6708,11 +6720,10 @@ public:
         }
         if (online_) {
             const bool host = !online_->watching() && gt3r::net::online().is_host();
-            if (online_left_) online_ui_.draw_left(ui, *online_, host, replay_offered());
-            else if (results_shown()) online_ui_.draw_results_hint(ui, *online_, host, replay_offered());
+            const std::vector<int> places = road_places();
+            if (online_left_) online_ui_.draw_left(ui, *online_, host, replay_offered(), places);
+            else if (results_shown()) online_ui_.draw_results_hint(ui, *online_, host, replay_offered(), places);
             else if (setup_.hud) {
-                std::vector<int> places;
-                for (size_t i = 0; i < race_->world().car_count(); ++i) places.push_back(race_->flow().place(i));
                 online_ui_.draw_race(ui, *online_, race_->labels(), places);
                 if (online_->watching()) online_ui_.draw_watching(ui, *online_, race_->focused(), race_->mount() == kTvView);
                 online_ui_.draw_waiting(ui, *online_);
@@ -7888,6 +7899,14 @@ private:
         return gt3r::to_lower(app.config().get("online", "record_replays").value_or("on")) != "off";
     }
     bool replay_offered() const { return keep_replay_ && race_ && race_->recording_online(); }
+    // Each car's place on the road, 1 the leader, in the world's order.
+    std::vector<int> road_places() const {
+        std::vector<int> places;
+        for (size_t i = 0; race_ && i < race_->world().car_count(); ++i) places.push_back(race_->flow().place(i));
+        return places;
+    }
+    std::function<void(RaceStart::CampaignOutcome)> keep_outcome_;
+    std::vector<net::CampaignCar> campaign_final_; // a campaign's cars once all were done, the connection there (empty: not yet)
     // Out of an online race, its replay given to the lobby (whatever goes wrong with it, the race is left as always).
     void leave_online(App& app, bool watch) {
         if (keep_replay_ && race_) try {
@@ -7897,6 +7916,15 @@ private:
             } catch (const std::exception& e) {
                 LOG_WARN("Drive: the online race's replay is lost: %s", e.what());
             }
+        if (keep_outcome_ && race_) {
+            RaceStart::CampaignOutcome o;
+            o.complete = !campaign_final_.empty();
+            o.cars = o.complete ? campaign_final_ : campaign_cars(*online_, road_places());
+            o.distance_m = race_->player_distance();
+            if (const race::RaceFlow::CarRecord& mine = race_->flow().car(0); mine.finished && mine.finish_units > 0) o.time_ms = u32(mine.finish_units / 3);
+            if (const sim::Session* ss = race_->world().session(); ss && ss->gt4_rules() && setup_.player_condition) o.condition = ss->condition(0);
+            std::exchange(keep_outcome_, {})(std::move(o));
+        }
         app.pop();
     }
 

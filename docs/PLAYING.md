@@ -721,6 +721,22 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    Saved ones are in the game's own replay list and play without a connection. A mod car you no longer have is shown as
    the car it was made from.
 
+### The co-op campaign
+
+The players of a lobby can race an event of Gran Turismo mode as one team against its CPU cars. Everyone needs this version, and
+plays with their own saved game: the cars, the credits and the progress stay each player's.
+
+1. The host turns on *Campaign event* (Race Rules; on the lobby's one-page view, Left and Right on the *Campaign event* row), then
+   chooses the event hall, the event, the race and the number of CPU cars. The course and the laps are the event's.
+2. Everyone chooses a car of their garage. The event's own rules decide whether it may enter, and you need the event's
+   license in your own game; the lobby says what is missing.
+3. Each car of the other team behind you is worth 100 points (a teammate gives none), and the winner of the race gets 50 more. The team with
+   the most points wins. The score is on the race's screen.
+4. When the team wins, everyone who finished gets the event's first prize and has the event won in their own game. When it
+   loses, each gets half the prize of their own place. Who does not finish gets nothing. Mileage and wear go to your car.
+
+Championships, races against the clock and races of more than 99 laps are not in it.
+
 A link such as `gt4r://join/ABCD-2345` (opened from a browser, a chat or a web page) joins that session as *Join with a
 code* does, starting the game when it is not running; `?server=relay.example.org:7650` after it joins through that relay
 server, and when it is not your own the game shows its name and asks first. The game registers the link for you each time it starts on Windows, Linux and macOS.

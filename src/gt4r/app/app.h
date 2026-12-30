@@ -16,6 +16,7 @@
 #include "gt4r/disc/disc.h"
 #include "gt4r/formats/db/specdb.h"
 #include "gt4r/menu/course_art.h"
+#include "gt4r/net/campaign.h"
 #include "gt4r/race/course_ahead.h"
 #include "gt4r/race/mod_hud.h"
 #include "gt4r/race/replay_effects.h"
@@ -40,6 +41,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <atomic>
 #include <functional>
 #include <map>
@@ -684,6 +686,15 @@ struct RaceStart {
     bool quick_race = false;
     // An online race's replay as the race is left (null: nothing was recorded); `watch`: the player asked to see it now.
     std::function<void(std::shared_ptr<const race::ReplayFile> replay, bool watch)> keep_replay;
+    // A co-op campaign's race (net::OnlineRace::event) as it is left: every car as this machine saw it end, and our own run.
+    struct CampaignOutcome {
+        std::vector<net::CampaignCar> cars;
+        bool complete = false; // every car was done while the connection held: the result stands without the host's word
+        float distance_m = 0;
+        u32 time_ms = 0; // our whole race's (0: not finished)
+        std::optional<std::array<u8, 0x20>> condition; // our garage car's, as the race left it
+    };
+    std::function<void(CampaignOutcome outcome)> keep_outcome;
     // Such a replay played (in place of a race) over the screen it was kept by. `below`, each frame, lets that screen's work go
     // on under it: `close` ends the replay, `note` is shown over it. `replay_saved`: it is among the saved ones already.
     struct Below {

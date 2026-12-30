@@ -10,6 +10,7 @@
 //   lobby.begin("Player1"); every frame: lobby.poll();
 //   the menus' natives (menu/game_network.*) notify and peek; lobby.take_race() gives the race once the host loads it.
 
+#include "gt4r/net/campaign.h"
 #include "gt4r/net/car_choice.h"
 #include "gt4r/net/mod_server.h"
 #include "gt4r/net/psp_cars.h"
@@ -110,6 +111,10 @@ struct Member {
     u32 course_size = 0;         // host: its files' bytes together
     std::string course_package;  // host: its package's SHA-256 (net/mod_course_package.h); "" : it is not sent (32 MB or more)
     std::string lobby_name;              // host: the lobby's name ('L', after the chat; "": the host's name)
+    // The co-op campaign (docs/specs/campaign_coop.md), the 'E' extension at the very end: the event's RACE label ("": the lobby
+    // races no event), and the last campaign race's result.
+    std::string event;
+    CampaignResult result;
     bool operator==(const Member& o) const;
 };
 // A block of at most 1 KB; nullopt for another version's or a malformed one.
@@ -183,6 +188,10 @@ public:
     std::function<u64(const CarChoice&)> digest_car;
     std::function<std::string(const CarChoice&, const LobbyLimits&)> check_car;
     std::function<std::optional<sim::Equipment>(const CarChoice&, const std::string& course)> build_car;
+    // The co-op campaign's: why a player's car may not enter an event ("" : it may), and why a CPU car of the event's field cannot
+    // race here (its settings are the disc's own for it, which no settings page need give: check_car would refuse them).
+    std::function<std::string(const CarChoice&, const std::string& event)> check_entry;
+    std::function<std::string(const CarChoice&)> check_opponent;
     // The car's tire kinds on a paved course, front and rear (-1: none), and the kinds it can be put on (CarBuilder's).
     std::function<std::array<int, 2>(const CarChoice&)> tires_of;
     std::function<std::vector<int>(const CarChoice&)> tire_choices;
@@ -274,6 +283,7 @@ private:
     void take_from_server();
     void package_came(const std::string& hash, Bytes blob);
     LobbyLimits problems_for_;
+    std::string problems_event_; // (the event they are of)
     u64 version_ = 0, version_seen_ = 0;
     u16 next_round_ = 0; // after a race: the round it leads to (the host's word of it may still be on its way)
     bool closed_ = false, alone_ = false, racing_ = false, begun_ = false, loading_ = false;

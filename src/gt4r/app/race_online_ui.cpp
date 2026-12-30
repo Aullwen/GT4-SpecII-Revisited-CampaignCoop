@@ -25,7 +25,31 @@ std::string racing_names(const net::NetRace& net) {
     return out;
 }
 
+constexpr Color kBlueTeam{120, 180, 255, 235}, kRedTeam{255, 130, 110, 235};
+
+// The teams' points if the race ended as the cars are now: a car still racing counts where it is, a player's too.
+net::TeamScore campaign_now(const net::NetRace& net, const std::vector<int>& places) {
+    std::vector<net::CampaignCar> cars = campaign_cars(net, places);
+    std::vector<u8> racing;
+    for (net::CampaignCar& c : cars)
+        if (!c.cpu && !c.finished && !c.retired) racing.push_back(c.id), c.cpu = true; // (classified by its place, then a player's again)
+    std::vector<net::CampaignFinisher> order = net::classify(std::move(cars));
+    for (net::CampaignFinisher& f : order) f.cpu = f.cpu && std::find(racing.begin(), racing.end(), f.id) == racing.end();
+    return net::team_score(order);
+}
+
 } // namespace
+
+std::vector<net::CampaignCar> campaign_cars(const net::NetRace& net, const std::vector<int>& places) {
+    std::vector<net::CampaignCar> out;
+    const std::vector<net::NetRace::Standing> cars = net.standings();
+    for (size_t i = 0; i < cars.size(); ++i) {
+        const net::NetRace::Standing& c = cars[i];
+        const bool cpu = c.car < net.seats().size() && net.race().cars[net.seats()[c.car]].cpu;
+        out.push_back({c.id, cpu, c.finished, c.retired, c.time_units, i < places.size() ? places[i] : int(i) + 1});
+    }
+    return out;
+}
 
 void OnlineRaceUi::frame(net::NetRace& net, double dt) {
     for (net::NetRace::Message& m : net.take_messages()) messages_.post(std::move(m.text), std::move(m.key), std::move(m.by));
@@ -68,6 +92,13 @@ void OnlineRaceUi::draw_race(Ui& ui, const net::NetRace& net, const std::vector<
         shadowed(ui, ui.width() - 8 - Ui::text_width(line), y, line, color);
         y += 12;
     }
+    if (!net.race().event.empty()) {
+        const net::TeamScore s = campaign_now(net, places);
+        const std::string blue = "Players " + std::to_string(s.blue), red = "  CPU " + std::to_string(s.red);
+        const float w = Ui::text_width(red);
+        shadowed(ui, ui.width() - 8 - w - Ui::text_width(blue), y + 4, blue, kBlueTeam);
+        shadowed(ui, ui.width() - 8 - w, y + 4, red, kRedTeam);
+    }
     float my = 262;
     for (const net::RaceMessages::Line& m : messages_.lines()) {
         const u8 a = u8(255 * m.opacity);
@@ -95,7 +126,15 @@ void OnlineRaceUi::draw_waiting(Ui& ui, const net::NetRace& net) {
     ui.text_center(254, text, colors::kText);
 }
 
-void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host, bool replay) {
+void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host, bool replay, const std::vector<int>& places) {
+    if (!net.race().event.empty() && !net.watching()) {
+        const net::TeamScore s = campaign_now(net, places);
+        std::string score = "Players " + std::to_string(s.blue) + "  -  " + std::to_string(s.red) + " CPU";
+        if (net.all_done() && !net.lost()) score += !s.winner ? "   Nobody finished" : *s.winner == net::Team::Blue ? "   Your team wins!" : "   The CPU team wins";
+        const float w = Ui::text_width(score) + 24;
+        ui.fill_round((ui.width() - w) / 2, Ui::kHeight - 38, w, 17, 4, Color{0, 0, 0, 190});
+        ui.text_center(Ui::kHeight - 35, score, s.blue > s.red ? kBlueTeam : kRedTeam);
+    }
     const std::string watch = replay ? "   {Triangle}: replay" : "";
     std::string line;
     if (net.watching()) line = "The race is over.   {Cross}: back to the lobby list";
@@ -106,7 +145,7 @@ void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host,
     ui.text_center(Ui::kHeight - 14, line, colors::kText);
 }
 
-void OnlineRaceUi::draw_left(Ui& ui, const net::NetRace& net, bool host, bool replay) {
+void OnlineRaceUi::draw_left(Ui& ui, const net::NetRace& net, bool host, bool replay, const std::vector<int>& places) {
     std::vector<net::NetRace::Standing> cars = net.standings();
     std::stable_sort(cars.begin(), cars.end(), [](const auto& a, const auto& b) {
         if (a.finished != b.finished) return a.finished;
@@ -120,7 +159,7 @@ void OnlineRaceUi::draw_left(Ui& ui, const net::NetRace& net, bool host, bool re
         ui.text(x + 14, ry, cars[i].player, cars[i].ours ? colors::kAccent : colors::kText);
         ui.text_right(x + w - 14, ry, cars[i].finished ? race::format_lap_time(cars[i].time_units / 3) : cars[i].retired ? std::string("out") : std::string("racing"), colors::kDim);
     }
-    draw_results_hint(ui, net, host, replay);
+    draw_results_hint(ui, net, host, replay, places);
 }
 
 } // namespace gt4r

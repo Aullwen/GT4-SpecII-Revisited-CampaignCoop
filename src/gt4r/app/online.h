@@ -51,6 +51,9 @@ private:
 
 // The online lobby (screen_online_lobby.cpp): the shared engine's (app/online_lobby.h) with this game's side.
 std::unique_ptr<Screen> make_online_lobby_screen(App& app, menu::Runtime& rt);
+// The co-op campaign's CPU cars (docs/specs/campaign_coop.md): `count` drawn from the pool of an event's opponents as the game
+// draws them, with their parts and settings; empty when the event has none here.
+std::vector<net::CarChoice> campaign_field(App& app, const std::string& event, int count);
 // The player's unit of power (the game's option) for what the lobby says of the cars' power.
 void online_power_unit(const menu::GameState& g);
 

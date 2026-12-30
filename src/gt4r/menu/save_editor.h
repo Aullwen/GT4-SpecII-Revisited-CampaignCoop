@@ -273,6 +273,7 @@ public:
 
 private:
     friend class CarDatabase; // (the Car database's facts: car_database.h)
+    friend class CampaignEvents; // (the co-op campaign's events: campaign.h)
     std::unique_ptr<Runtime> rt_;
     FileReader read_;
     std::string started_zone_;

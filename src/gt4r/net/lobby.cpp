@@ -18,6 +18,7 @@ constexpr size_t kBuildRules = 9; // the bytes of the rules on a car's build ('R
 constexpr size_t kMaxRecord = 1024; // (Session::set_car_info's limit)
 constexpr size_t kLobbyNameMax = 32; // (the lobby list's, relay_directory.cpp)
 constexpr size_t kCourseNameMax = 48;
+constexpr size_t kEventMax = 63; // (a RACE label)
 const Member kNobody{};
 
 int hex_digit(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
@@ -148,7 +149,13 @@ Bytes encode_member(const Member& m, bool host) {
     // of what follows, u16 the least and u16 the most weight, u8 the drivetrains, u16 and u16 the most downforce + 1.
     const bool more_rules = host && m.limits.more();
     const size_t rules_size = more_rules ? 2 + kBuildRules : 0;
-    const size_t name_size = (lobby_name.empty() ? 0 : 2 + lobby_name.size()) + course_size + rules_size;
+    // The co-op campaign last of all, for the same reason: u8 'E', u8 the size of what follows, str the event's label, u16 the
+    // round of the last result (0: none), u8 its cars, each u8 its id and u8 its flags (1: classified).
+    const std::string event = host ? m.event.substr(0, kEventMax) : std::string();
+    const size_t result_cars = std::min<size_t>(m.result.order.size(), gt3r::net::kMaxRaceCars);
+    const size_t event_size = host && (!event.empty() || m.result.round) ? 2 + 1 + event.size() + 2 + 1 + 2 * result_cars : 0;
+    const size_t end_size = rules_size + event_size;
+    const size_t name_size = (lobby_name.empty() ? 0 : 2 + lobby_name.size()) + course_size + end_size;
     if (!m.chat.empty()) {
         size_t first = m.chat.size() > kChatTail ? m.chat.size() - kChatTail : 0;
         auto ext_size = [&] {
@@ -167,7 +174,7 @@ Bytes encode_member(const Member& m, bool host) {
         }
     }
     if (!lobby_name.empty() && w.data.size() + name_size <= kMaxRecord) w.u8_('L'), w.str(lobby_name);
-    if (course_size && w.data.size() + course_size + rules_size <= kMaxRecord) {
+    if (course_size && w.data.size() + course_size + end_size <= kMaxRecord) {
         w.u8_('M');
         const auto digest = [&w](const std::string& s) {
             for (size_t i = 0; i < 64; i += 2) w.u8_(u8(hex_digit(s[i]) << 4 | hex_digit(s[i + 1])));
@@ -182,6 +189,10 @@ Bytes encode_member(const Member& m, bool host) {
         w.u8_('R'), w.u8_(u8(kBuildRules));
         w.u16_(m.limits.min_weight), w.u16_(m.limits.max_weight), w.u8_(u8(m.limits.drives & (kAllDrives | kDriveByEngine)));
         for (const s16 v : m.limits.max_downforce) w.u16_(u16(std::clamp<int>(v, -1, 255) + 1));
+    }
+    if (event_size) {
+        w.u8_('E'), w.u8_(u8(event_size - 2)), w.str(event), w.u16_(m.result.round), w.u8_(u8(result_cars));
+        for (size_t i = 0; i < result_cars; ++i) w.u8_(m.result.order[i].id), w.u8_(m.result.order[i].classified ? 1 : 0);
     }
     return w.data;
 }
@@ -263,6 +274,17 @@ std::optional<Member> decode_member(ByteSpan data) {
             m.limits.drives = u8(r.u8_() & (kAllDrives | kDriveByEngine));
             for (s16& v : m.limits.max_downforce) v = s16(std::min<int>(r.u16_(), 256) - 1);
             (void)r.bytes(size - kBuildRules); // (a later build's)
+        } else if (next == 'E' && (flags & 1)) {
+            const size_t size = r.u8_(), end = r.remaining() >= size ? r.remaining() - size : 0;
+            m.event = r.str(), m.result.round = r.u16_();
+            const int cars = r.u8_();
+            if (cars > gt3r::net::kMaxRaceCars || m.event.size() > kEventMax) return std::nullopt;
+            for (int i = 0; i < cars; ++i) {
+                const u8 id = r.u8_();
+                m.result.order.push_back({id, gt3r::net::is_cpu_id(id), (r.u8_() & 1) != 0});
+            }
+            if (!r.ok() || r.remaining() < end) return std::nullopt;
+            (void)r.bytes(r.remaining() - end); // (a later build's)
         } else break;
         next = r.ok() && r.remaining() ? r.u8_() : 0;
     }
@@ -414,14 +436,15 @@ std::string Lobby::remote_cpu_problem() {
             if (const gt3r::net::Session::Download* d = session_.download(p->first); d && !d->done) return coming(d->received, d->total);
         }
         // (built as it races, by no player's rules: only whether this machine has the car)
-        if (check_car) {
+        const bool opponent = c.garage && !host_member().event.empty() && check_opponent; // (a campaign event's field)
+        if (check_car || opponent) {
             gt3r::net::Writer w;
             write_choice(w, c);
-            w.u8_(0xC0); // (apart from the players' cars' checks under the host's rules)
+            w.u8_(opponent ? 0xC1 : 0xC0); // (apart from the players' cars' checks under the host's rules)
             auto it = problems_.find(w.data);
             if (it == problems_.end()) {
                 if (problems_.size() > 64) problems_.clear();
-                it = problems_.emplace(w.data, check_car(c, LobbyLimits{})).first;
+                it = problems_.emplace(w.data, opponent ? check_opponent(c) : check_car(c, LobbyLimits{})).first;
             }
             if (!it->second.empty()) return who + it->second;
         }
@@ -602,6 +625,7 @@ void Lobby::on_event(const gt3r::net::Event& e) {
         race.course = e.course;
         race.rules = host_member().rules;
         race.round = round();
+        race.event = host_member().event;
         if (e.laps > 0) race.rules.laps = e.laps;
         // The host's No nitrous rule: every car's nitrous strength 0 (no share of the output, no meter), on every machine alike.
         const bool no_nitrous = host_member().limits.no_nitrous;
@@ -799,7 +823,7 @@ std::string Lobby::car_problem(int index) {
     if (!m.choice) return {};
     if (std::string why = patch_problem(m.choice->label); !why.empty()) return why;
     if (!check_car) return {};
-    if (!(problems_for_ == host_member().limits)) problems_.clear(), problems_for_ = host_member().limits;
+    if (!(problems_for_ == host_member().limits) || problems_event_ != host_member().event) problems_.clear(), problems_for_ = host_member().limits, problems_event_ = host_member().event;
     if (const auto p = packages_.find(m.choice->package); !m.choice->package.empty() && p != packages_.end()) {
         if (!p->second.empty()) return p->second;
         const auto coming = [](u32 received, u32 total) {
@@ -813,7 +837,9 @@ std::string Lobby::car_problem(int index) {
     const auto it = problems_.find(w.data);
     if (it != problems_.end()) return it->second;
     if (problems_.size() > 64) problems_.clear();
-    return problems_[w.data] = check_car(*m.choice, host_member().limits);
+    std::string why = check_car(*m.choice, host_member().limits);
+    if (why.empty() && !host_member().event.empty() && check_entry) why = check_entry(*m.choice, host_member().event);
+    return problems_[w.data] = why;
 }
 
 std::string Lobby::waiting_for() {

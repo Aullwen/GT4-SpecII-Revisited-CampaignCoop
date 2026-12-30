@@ -62,6 +62,7 @@ All of it is optional.
 - CPU drivers chosen car by car (mod cars too), with a CPU tires rule.
 - Car Rules for the host: power limit, garage cars, every car or favorites, nitrous, allowed tires.
 - Garage cars race online with their parts and settings, and every car's card shows its horsepower, top speed and weight as raced.
+- A co-op campaign: race Gran Turismo mode's events as a team against the CPU cars, each player with their own garage and saved game ([how](docs/PLAYING.md#the-co-op-campaign)).
 - Mod cars online: players without a car get it from gtmods.site or from its owner.
 - Pit stops for every car in big fields, with "Pitting in..." on everyone's screen.
 - An online leaderboard of the fastest laps on every track, offline laps included, viewable in the game and on [gtmods.site](https://gtmods.site/gt4-re-specii/leaderboards).
